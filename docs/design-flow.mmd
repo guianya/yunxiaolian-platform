@@ -1,0 +1,350 @@
+%% 云校联 — 供需撮合业务全流程 Mermaid 图
+%% 使用方式: 在支持 Mermaid 的编辑器中预览，或粘贴至 https://mermaid.live
+
+%% ═══════════════════════════════════════════════════════════
+%% 1. 校方需求端到端业务闭环（问题A）
+%% ═══════════════════════════════════════════════════════════
+
+flowchart TD
+    subgraph PUBLISH["阶段1: 需求发布"]
+        A1["校方用户"] -->|"点击「发布需求」"| A2["填写需求表单"]
+        A2 -->|"提交"| A3["需求status = 审核中"]
+    end
+
+    subgraph REVIEW["阶段2: 平台审核"]
+        A3 -->|"管理员审核通过"| A4["需求status = 招募中"]
+        A3 -->|"管理员驳回"| A5["需求status = 已驳回"]
+        A5 -->|"编辑重新提交"| A2
+    end
+
+    subgraph MATCH["阶段3: AI匹配/浏览"]
+        A4 -->|"企业浏览需求列表"| A6["查看详情"]
+        A4 -->|"点击「AI匹配」"| A7["AI匹配弹窗<br/>Top5推荐企业"]
+    end
+
+    subgraph TALK["阶段4: 发起洽谈"]
+        A6 -->|"企业点击「发起洽谈」<br/>需求status = 招募中"| A8["填写洽谈意向说明"]
+        A7 -->|"一键发起洽谈"| A8
+        A8 -->|"提交"| A9["需求status = 洽谈中<br/>意向status = 待响应<br/>Toast: 洽谈意向提交成功"]
+    end
+
+    subgraph RESPONSE["阶段5: 校方响应"]
+        A9 -->|"校方在「待处理意向」查看"| A10{"校方操作"}
+        A10 -->|"同意洽谈"| A11["意向status = 已同意<br/>生成在线会话"]
+        A10 -->|"拒绝洽谈"| A12["意向status = 已拒绝<br/>需求恢复 招募中"]
+    end
+
+    subgraph CHAT["阶段6: 在线沟通"]
+        A11 -->|"双方进入会话"| A13["ChatSession在线洽谈<br/>文字/文件/状态更新"]
+    end
+
+    subgraph RESULT["阶段7: 合作达成/终止"]
+        A13 -->|"任一方更新状态"| A14{"状态选择"}
+        A14 -->|"已达成合作"| A15["会话status = 已达成合作<br/>生成合作项目记录<br/>需求status = 已完成"]
+        A14 -->|"已终止"| A16["会话status = 已终止<br/>需求恢复 招募中"]
+        A16 -->|"可重新发起洽谈"| TALK
+    end
+
+    style PUBLISH fill:#f1f5f9
+    style REVIEW fill:#fef3c7
+    style MATCH fill:#dbeafe
+    style TALK fill:#dcfce7
+    style RESPONSE fill:#fce7f3
+    style CHAT fill:#e0e7ff
+    style RESULT fill:#ccfbf1
+
+%% ═══════════════════════════════════════════════════════════
+%% 2. 企业需求端到端业务闭环
+%% ═══════════════════════════════════════════════════════════
+
+flowchart TD
+    subgraph EP1["阶段1: 供给发布"]
+        B1["企业用户"] -->|"点击「发布供给」"| B2["填写供给表单"]
+        B2 -->|"提交"| B3["需求status = 招募中<br/>（企业已入驻，无需审核）"]
+    end
+
+    subgraph EP2["阶段2: AI匹配/浏览"]
+        B3 -->|"校方浏览供给列表"| B4["查看详情"]
+        B3 -->|"点击「AI匹配」"| B5["AI匹配弹窗"]
+    end
+
+    subgraph EP3["阶段3: 发起洽谈"]
+        B4 -->|"校方点击「发起洽谈」"| B6["填写洽谈意向"]
+        B5 -->|"一键发起"| B6
+        B6 -->|"提交"| B7["需求status = 洽谈中<br/>意向status = 待响应"]
+    end
+
+    subgraph EP4["阶段4: 企业响应"]
+        B7 -->|"企业在「待处理意向」查看"| B8{"企业操作"}
+        B8 -->|"同意洽谈"| B9["意向status = 已同意<br/>生成在线会话"]
+        B8 -->|"拒绝洽谈"| B10["意向status = 已拒绝<br/>需求恢复 招募中"]
+    end
+
+    subgraph EP5["阶段5: 在线沟通"]
+        B9 -->|"双方进入会话"| B11["ChatSession在线洽谈"]
+    end
+
+    subgraph EP6["阶段6: 合作达成/终止"]
+        B11 -->|"任一方更新状态"| B12{"状态选择"}
+        B12 -->|"已达成合作"| B13["会话 = 已达成合作<br/>需求 = 已完成"]
+        B12 -->|"已终止"| B14["会话 = 已终止<br/>需求恢复 招募中"]
+    end
+
+    style EP1 fill:#f1f5f9
+    style EP2 fill:#dbeafe
+    style EP3 fill:#dcfce7
+    style EP4 fill:#fce7f3
+    style EP5 fill:#e0e7ff
+    style EP6 fill:#ccfbf1
+
+%% ═══════════════════════════════════════════════════════════
+%% 3. 需求状态流转图（问题D）
+%% ═══════════════════════════════════════════════════════════
+
+stateDiagram-v2
+    [*] --> draft: 创建需求
+    draft --> reviewing: 提交审核
+    draft --> closed: 关闭
+
+    reviewing --> recruiting: 管理员审核通过
+    reviewing --> rejected: 管理员驳回
+    reviewing --> draft: 撤回审核
+
+    rejected --> draft: 编辑重新提交
+
+    recruiting --> negotiating: 有人发起洽谈
+    recruiting --> closed: 发布人关闭/到期
+
+    negotiating --> completed: 合作达成
+    negotiating --> recruiting: 所有洽谈终止/拒绝
+
+    completed --> [*]
+    closed --> [*]
+
+    note right of draft
+        仅发布人可见
+        可操作: 编辑、提交审核、删除
+    end note
+
+    note right of reviewing
+        仅发布人+管理员可见
+        可操作: 撤回审核
+    end note
+
+    note right of recruiting
+        全员可见
+        可操作: 查看、发起洽谈、AI匹配
+    end note
+
+    note right of negotiating
+        全员可见
+        可操作: 查看详情
+        不可重复发起同需求洽谈
+    end note
+
+    note right of completed
+        全员可见
+        可操作: 查看项目
+    end note
+
+%% ═══════════════════════════════════════════════════════════
+%% 4. 洽谈意向状态流转图（问题D）
+%% ═══════════════════════════════════════════════════════════
+
+stateDiagram-v2
+    [*] --> pending: 发起洽谈提交
+
+    pending --> accepted: 接收方同意
+    pending --> rejected: 接收方拒绝
+
+    accepted --> chatting: 自动生成会话
+
+    chatting --> cooperated: 双方确认合作达成
+    chatting --> terminated: 任一方终止
+
+    rejected --> [*]
+    cooperated --> [*]
+    terminated --> [*]
+
+    note right of pending
+        需求状态 = negotiating
+        接收方在「待处理意向」查看
+    end note
+
+    note right of chatting
+        双方进入「全部合作会话」
+        可在线聊天/传文件/更新状态
+    end note
+
+    note right of cooperated
+        需求状态 = completed
+        可升级为合作项目
+    end note
+
+    note right of terminated
+        需求状态恢复 = recruiting
+        可重新发起洽谈
+    end note
+
+%% ═══════════════════════════════════════════════════════════
+%% 5. 需求/意向/会话/项目 四者关联关系图（问题E）
+%% ═══════════════════════════════════════════════════════════
+
+erDiagram
+    DEMAND ||--o{ INTENT : "接收多个"
+    INTENT ||--|| SESSION : "同意生成"
+    SESSION ||--o| PROJECT : "可升级"
+
+    DEMAND {
+        string status "draft|reviewing|recruiting|negotiating|completed|closed|rejected"
+        string title "需求标题"
+        string org "发布方"
+    }
+
+    INTENT {
+        string status "pending|accepted|rejected|chatting|cooperated|terminated"
+        string demandTitle "关联需求"
+        string sender "发起方"
+        string receiver "接收方"
+    }
+
+    SESSION {
+        string status "in_progress|completed|terminated"
+        string demandTitle "关联需求"
+        array messages "消息记录"
+    }
+
+    PROJECT {
+        string status "in_progress|completed|terminated"
+        string title "项目标题"
+        number progress "0-100%"
+    }
+
+%% ═══════════════════════════════════════════════════════════
+%% 6. 合作项目层级概念图（问题E）
+%% ═══════════════════════════════════════════════════════════
+
+flowchart TB
+    subgraph LAYER1["Layer 1: 洽谈意向"]
+        direction LR
+        I1["待处理意向<br/>他人发起、待我响应"]
+        I2["我发起的洽谈<br/>我发起、跟踪进展"]
+    end
+
+    subgraph LAYER2["Layer 2: 洽谈会话"]
+        S1["全部合作会话<br/>双方同意、在线沟通"]
+    end
+
+    subgraph LAYER3["Layer 3: 合作项目"]
+        P1["已达成合作<br/>确认合作、项目执行"]
+    end
+
+    I1 -->|"同意洽谈"| S1
+    I2 -->|"对方同意"| S1
+    S1 -->|"更新状态:已达成合作"| P1
+    S1 -->|"更新状态:已终止"| I1
+
+    style LAYER1 fill:#dbeafe,stroke:#3b82f6
+    style LAYER2 fill:#dcfce7,stroke:#16a34a
+    style LAYER3 fill:#fef3c7,stroke:#c9a84c
+
+%% ═══════════════════════════════════════════════════════════
+%% 7. AI匹配在业务链路中的时序定位（问题C+D）
+%% ═══════════════════════════════════════════════════════════
+
+flowchart LR
+    subgraph WHEN["触发时机"]
+        W1["主动触发"]
+        W2["发布自动触发"]
+        W3["浏览自动触发"]
+    end
+
+    subgraph CONDITIONS["前置条件"]
+        C1["需求status = recruiting"]
+        C2["用户已入驻认证"]
+    end
+
+    subgraph ACTION["匹配执行"]
+        M1["AI匹配算法计算<br/>（算法侧独立实现）"]
+        M2["Top5结果排序展示"]
+    end
+
+    subgraph AFTER["后续操作"]
+        F1["查看匹配详情"]
+        F2["一键发起洽谈"]
+        F3["收藏匹配结果"]
+    end
+
+    W1 --> CONDITIONS
+    W2 --> CONDITIONS
+    W3 --> CONDITIONS
+    C1 --> M1
+    C2 --> M1
+    M1 --> M2
+    M2 --> AFTER
+    F1 -->|"跳转详情页"| TALK
+    F2 -->|"跳转洽谈弹窗"| TALK["发起洽谈流程"]
+
+    style WHEN fill:#dbeafe
+    style CONDITIONS fill:#fef3c7
+    style ACTION fill:#dcfce7
+    style AFTER fill:#f1f5f9
+
+%% ═══════════════════════════════════════════════════════════
+%% 8. 完整业务时序图：从发布到合作达成
+%% ═══════════════════════════════════════════════════════════
+
+sequenceDiagram
+    actor S as 校方用户
+    actor E as 企业用户
+    participant FE as 前端页面
+    participant BE as 后端服务
+    participant AI as AI匹配服务
+
+    %% 阶段1: 发布
+    S->>FE: 填写需求表单
+    FE->>BE: POST /demands (status=draft)
+    S->>FE: 提交审核
+    FE->>BE: PUT /demands/{id}/submit
+    BE-->>FE: status=reviewing
+
+    %% 阶段2: 审核
+    rect rgb(254, 243, 199)
+        Note over BE: 管理员后台审核
+        BE->>BE: 审核通过
+        BE-->>FE: status=recruiting
+    end
+
+    %% 阶段3: AI匹配
+    E->>FE: 浏览需求列表
+    FE->>BE: GET /demands?status=recruiting
+    E->>FE: 点击「AI匹配」
+    FE->>AI: 请求匹配推荐
+    AI-->>FE: Top5匹配结果
+
+    %% 阶段4: 发起洽谈
+    E->>FE: 点击「发起洽谈」
+    FE->>BE: POST /intents (status=pending)
+    BE-->>FE: 需求status=negotiating
+    FE-->>E: Toast: 提交成功
+
+    %% 阶段5: 校方响应
+    S->>FE: 查看「待处理意向」
+    FE->>BE: GET /intents?status=pending&receiver=me
+    S->>FE: 点击「同意洽谈」
+    FE->>BE: PUT /intents/{id}/accept
+    BE-->>FE: status=accepted
+    BE->>BE: 自动生成会话
+
+    %% 阶段6: 在线沟通
+    S->>FE: 进入「全部会话」
+    E->>FE: 发送消息
+    FE->>BE: POST /sessions/{id}/messages
+    S->>FE: 发送消息
+    FE->>BE: POST /sessions/{id}/messages
+
+    %% 阶段7: 合作达成
+    E->>FE: 更新状态「已达成合作」
+    FE->>BE: PUT /sessions/{id}/status (cooperated)
+    BE-->>FE: 需求status=completed
+    BE->>BE: 生成合作项目

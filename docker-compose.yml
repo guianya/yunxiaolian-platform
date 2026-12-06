@@ -1,0 +1,40 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: yunxiaolian
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-yunxiaolian}
+      POSTGRES_DB: yunxiaolian
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yunxiaolian"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./apps/api
+    environment:
+      YXL_DATABASE_URL: postgresql+psycopg://yunxiaolian:${DB_PASSWORD:-yunxiaolian}@db:5432/yunxiaolian
+      YXL_JWT_SECRET: ${JWT_SECRET:-please-change-me}
+      YXL_SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      YXL_CORS_ORIGINS: ${CORS_ORIGINS:-*}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build: ./apps/web
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,473 @@
+
+@startuml
+skinparam backgroundColor #F8F9FA
+skinparam handwritten false
+skinparam defaultFontSize 12
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam linetype ortho
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #1A365D
+    ArrowColor #2C5282
+    FontColor #333333
+}
+
+skinparam usecase {
+    BackgroundColor #E8F0FE
+    BorderColor #1A365D
+    FontColor #1A365D
+}
+
+skinparam actor {
+    BackgroundColor #C9A84C
+    BorderColor #1A365D
+}
+
+skinparam state {
+    BackgroundColor #FFFFFF
+    BorderColor #1A365D
+    ArrowColor #2C5282
+}
+
+title 云校联 — 企业端供需撮合模块 UML 设计
+
+' ==================== 用例图 ====================
+package "用例图 (Use Case)" {
+    left to right direction
+
+    actor "校友企业用户" as EnterpriseUser #C9A84C
+    actor "校方用户" as SchoolUser #E2E8F0
+    actor "平台管理员" as Admin #FED7D7
+    actor "AI匹配引擎" as AI #E9D8FD
+
+    rectangle "供需撮合模块" {
+        usecase "浏览校方需求" as UC1
+        usecase "发布企业供给" as UC2
+        usecase "发起洽谈意向" as UC3
+        usecase "响应洽谈意向" as UC4
+        usecase "在线会话沟通" as UC5
+        usecase "AI智能匹配" as UC6
+        usecase "查看合作项目" as UC7
+        usecase "管理我的发布" as UC8
+        usecase "审核需求/供给" as UC9
+        usecase "导出合作数据" as UC10
+    }
+
+    EnterpriseUser --> UC1
+    EnterpriseUser --> UC2
+    EnterpriseUser --> UC3
+    EnterpriseUser --> UC5
+    EnterpriseUser --> UC6
+    EnterpriseUser --> UC7
+    EnterpriseUser --> UC8
+
+    SchoolUser --> UC4
+    SchoolUser --> UC5
+    SchoolUser --> UC7
+
+    Admin --> UC9
+    Admin --> UC10
+
+    AI ..> UC6 : <<include>>
+    UC3 ..> UC5 : <<extend>> (同意洽谈后)
+    UC4 ..> UC5 : <<extend>> (同意洽谈后)
+}
+
+newpage
+
+' ==================== 类图 ====================
+package "类图 (Class Diagram)" {
+
+class Demand <<entity>> {
+    + id: number
+    + title: string
+    + description: string
+    + type: 'demand' | 'supply'
+    + cooperationType: CooperationType
+    + budgetRange: BudgetRange
+    + status: DemandStatus
+    + source: DemandSource
+    + publisherId: string
+    + publisherName: string
+    + publisherOrg: string
+    + contactName: string
+    + contactPhone: string
+    + viewCount: number
+    + matchCount: number
+    + expiryDate: Date
+    + createdAt: Date
+    + updatedAt: Date
+    --
+    + publish(): void
+    + close(): void
+    + canNegotiate(): boolean
+    + canAiMatch(): boolean
+}
+
+class Intent <<entity>> {
+    + id: number
+    + demandId: number
+    + demandTitle: string
+    + senderId: string
+    + senderName: string
+    + senderOrg: string
+    + receiverId: string
+    + receiverName: string
+    + receiverOrg: string
+    + message: string
+    + status: IntentStatus
+    + createdAt: Date
+    + updatedAt: Date
+    --
+    + accept(): void
+    + reject(): void
+    + terminate(): void
+    + markCooperated(): void
+}
+
+class Session <<entity>> {
+    + id: number
+    + intentId: number
+    + demandId: number
+    + demandTitle: string
+    + partyAId: string
+    + partyAName: string
+    + partyBId: string
+    + partyBName: string
+    + status: 'in_progress' | 'completed' | 'terminated'
+    + messages: Message[]
+    + createdAt: Date
+    + updatedAt: Date
+    --
+    + sendMessage(msg: Message): void
+    + updateStatus(status): void
+    + exportChat(): string
+}
+
+class Message <<value>> {
+    + id: number
+    + senderId: string
+    + senderName: string
+    + content: string
+    + type: 'text' | 'file'
+    + fileUrl: string
+    + fileName: string
+    + createdAt: Date
+}
+
+class Project <<entity>> {
+    + id: number
+    + sessionId: number
+    + demandId: number
+    + title: string
+    + partyAId: string
+    + partyBId: string
+    + status: ProjectStatus
+    + startDate: Date
+    + endDate: Date
+    + createdAt: Date
+    --
+    + complete(): void
+    + terminate(): void
+}
+
+class User <<entity>> {
+    + id: string
+    + name: string
+    + org: string
+    + role: 'enterprise' | 'school' | 'admin'
+    + enterpriseStatus: 'none' | 'pending' | 'approved' | 'rejected'
+    --
+    + canPublish(): boolean
+    + canNegotiate(): boolean
+}
+
+class CooperationType <<enum>> {
+    tech_rnd
+    talent
+    equipment
+    joint_research
+    consulting
+    data_sharing
+    funding
+    ip_transfer
+}
+
+class BudgetRange <<enum>> {
+    below_10w
+    10w_50w
+    50w_100w
+    100w_500w
+    above_500w
+    negotiable
+}
+
+' Relationships
+Demand "1" -- "0..*" Intent : receives >
+Intent "1" -- "0..1" Session : generates >
+Session "1" -- "0..*" Message : contains >
+Session "1" -- "0..1" Project : upgrades >
+Demand "1" -- "0..1" Project : results >
+User "1" -- "0..*" Demand : publishes >
+User "1" -- "0..*" Intent : sends >
+
+Demand ..> CooperationType : uses >
+Demand ..> BudgetRange : uses >
+
+note right of Demand
+    **需求状态生命周期**
+    draft → reviewing → recruiting 
+    → negotiating → completed
+    → closed / rejected
+end note
+
+note right of Intent
+    **三层级概念体系**
+    Layer1: 洽谈意向(Intent)
+    Layer2: 在线会话(Session)  
+    Layer3: 合作项目(Project)
+
+    升级规则:
+    意向同意 → 自动生成会话
+    会话确认合作 → 生成项目
+end note
+}
+
+newpage
+
+' ==================== 状态图: Demand ====================
+package "状态图 (State) — 需求/供给生命周期" {
+
+[*] --> Draft : 创建
+Draft --> Reviewing : 提交审核
+Draft --> Closed : 放弃
+
+Reviewing --> Recruiting : 审核通过
+Reviewing --> Rejected : 审核驳回
+Reviewing --> Draft : 撤回
+
+Recruiting --> Negotiating : 发起洽谈
+Recruiting --> Closed : 手动关闭/过期
+
+Negotiating --> Recruiting : 全部洽谈终止
+Negotiating --> Completed : 达成合作
+
+Completed --> [*]
+Closed --> [*]
+Rejected --> Draft : 编辑重提
+
+state Draft #F1F5F9 : 草稿
+state Reviewing #FEF3C7 : 审核中
+state Recruiting #DCFCE7 : 招募中
+state Negotiating #DBEAFE : 洽谈中
+state Completed #DCFCE7 : 已完成
+state Closed #F1F5F9 : 已关闭
+state Rejected #FEE2E2 : 已驳回
+
+note right of Recruiting
+    允许操作:
+    - 查看详情
+    - 发起洽谈
+    - AI匹配
+end note
+
+note right of Negotiating
+    允许操作:
+    - 查看详情
+    - 不可重复发起
+end note
+}
+
+newpage
+
+' ==================== 状态图: Intent ====================
+package "状态图 (State) — 洽谈意向生命周期" {
+
+[*] --> Pending : 发起洽谈
+
+Pending --> Accepted : 接收方同意
+Pending --> Rejected : 接收方拒绝
+
+Accepted --> Chatting : 自动生成会话
+
+Chatting --> Cooperated : 确认合作
+Chatting --> Terminated : 终止洽谈
+
+Cooperated --> [*]
+Rejected --> [*]
+Terminated --> [*]
+
+state Pending #DBEAFE : 待响应
+state Accepted #DCFCE7 : 已同意
+state Chatting #FEF3C7 : 洽谈中
+state Cooperated #DCFCE7 : 已合作
+state Rejected #FEE2E2 : 已拒绝
+state Terminated #F1F5F9 : 已终止
+
+note right of Pending
+    需求状态自动变为"洽谈中"
+end note
+
+note right of Cooperated
+    需求状态自动变为"已完成"
+    生成合作项目记录
+end note
+
+note right of Terminated
+    需求状态恢复为"招募中"
+    可重新发起洽谈
+end note
+}
+
+newpage
+
+' ==================== 活动图 ====================
+package "活动图 (Activity) — 供需撮合完整流程" {
+
+start
+
+:企业用户登录平台;
+if (入驻状态?) then (已通过)
+    :浏览校方需求列表;
+    :筛选/搜索目标需求;
+
+    if (感兴趣?) then (是)
+        if (发起洽谈?) then (是)
+            :填写洽谈意向说明;
+            :提交洽谈申请;
+            :创建意向记录(状态:待响应);
+            :需求状态→洽谈中;
+
+            if (校方响应?) then (同意)
+                :创建在线会话;
+                :意向状态→洽谈中;
+                :双方在线沟通;
+                :交换文件/更新状态;
+
+                if (合作达成?) then (是)
+                    :标记"已达成合作";
+                    :生成合作项目;
+                    :需求状态→已完成;
+                    :意向状态→已合作;
+                    stop
+                else (否)
+                    :终止洽谈;
+                    :意向状态→已终止;
+                    :需求状态→招募中;
+                    :可重新发起洽谈;
+                    stop
+                endif
+
+            else (拒绝)
+                :意向状态→已拒绝;
+                :需求状态→招募中(恢复);
+                stop
+            endif
+
+        else (否)
+            if (AI匹配?) then (是)
+                :调用AI匹配引擎;
+                :展示Top5匹配结果;
+                :查看匹配度+推荐理由;
+                stop
+            else (否)
+                :收藏需求;
+                stop
+            endif
+        endif
+    else (否)
+        :继续浏览;
+        stop
+    endif
+
+else (未入驻/审核中)
+    :弹出入驻引导弹窗;
+    :引导完成入驻申请;
+    stop
+endif
+
+}
+
+newpage
+
+' ==================== 时序图 ====================
+package "时序图 (Sequence) — 洽谈到合作" {
+
+actor "企业用户" as E
+actor "校方用户" as S
+participant "供需撮合\n前端" as FE
+participant "需求管理\n服务" as DM
+participant "意向管理\n服务" as IM
+participant "会话管理\n服务" as SM
+participant "AI匹配\n服务" as AI
+database "数据库" as DB
+
+== 浏览与AI匹配 ==
+E -> FE : 浏览校方需求
+FE -> DM : GET /api/demands
+DM -> DB : 查询需求列表
+DM --> FE : 返回需求数据
+FE --> E : 展示需求卡片
+
+E -> FE : 点击AI匹配
+FE -> AI : POST /api/ai/match
+AI -> DM : 获取需求特征
+AI -> DB : 查询企业画像
+AI --> FE : 返回Top5匹配结果
+FE --> E : 展示匹配推荐
+
+== 发起洽谈 ==
+E -> FE : 点击"发起洽谈"
+FE --> E : 展示意向表单
+E -> FE : 填写意向说明并提交
+FE -> IM : POST /api/intents
+IM -> DB : 创建意向记录(pending)
+IM -> DM : 更新需求状态→negotiating
+IM --> FE : 返回创建成功
+FE --> E : 提示"洽谈已发起"
+
+== 校方响应 ==
+S -> FE : 查看待处理意向
+FE -> IM : GET /api/intents/pending
+IM -> DB : 查询待响应意向
+IM --> FE : 返回意向列表
+FE --> S : 展示待处理意向
+
+S -> FE : 点击"同意洽谈"
+FE -> IM : PUT /api/intents/{id}/accept
+IM -> DB : 更新意向→accepted
+IM -> SM : 创建会话记录
+SM -> DB : 保存会话
+IM --> FE : 返回会话信息
+FE --> S : 进入在线会话
+FE --> E : 通知"洽谈已同意"
+
+== 在线会话 ==
+E -> FE : 发送消息
+FE -> SM : POST /api/sessions/{id}/messages
+SM -> DB : 保存消息
+SM --> FE : 返回消息确认
+FE --> S : 实时推送消息
+
+S -> FE : 回复消息
+FE -> SM : POST /api/sessions/{id}/messages
+SM -> DB : 保存消息
+SM --> FE : 返回消息确认
+FE --> E : 实时推送消息
+
+== 合作达成 ==
+E -> FE : 更新状态"已达成合作"
+FE -> SM : PUT /api/sessions/{id}/status
+SM -> IM : 更新意向→cooperated
+SM -> DM : 更新需求→completed
+SM -> DB : 创建合作项目记录
+SM --> FE : 返回状态更新成功
+FE --> E : 展示合作项目
+FE --> S : 通知"合作已达成"
+
+}
+
+@enduml

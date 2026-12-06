@@ -1,0 +1,291 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222.2 84% 4.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 222.2 84% 4.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222.2 84% 4.9%;
+    --primary: 216 54% 23%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222.2 47.4% 11.2%;
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 46.9%;
+    --accent: 42 55% 54%;
+    --accent-foreground: 216 54% 23%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 216 54% 23%;
+    --radius: 0.5rem;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background-color: #f1f5f9;
+    color: #1e293b;
+  }
+}
+
+@layer components {
+  .page-container {
+    padding: 24px;
+    min-height: calc(100vh - 64px);
+  }
+  
+  .card-base {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    border: 1px solid #e2e8f0;
+  }
+  
+  .stat-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    border: 1px solid #e2e8f0;
+    transition: box-shadow 0.2s ease;
+  }
+  
+  .stat-card:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+
+  .btn-primary {
+    background: #1a365d;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+  }
+  
+  .btn-primary:hover {
+    background: #2c5282;
+    transform: translateY(-1px);
+  }
+
+  .btn-accent {
+    background: #c9a84c;
+    color: white;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+  }
+  
+  .btn-accent:hover {
+    background: #b8962e;
+    transform: translateY(-1px);
+  }
+
+  .table-row-hover:hover {
+    background-color: #f8fafc;
+  }
+
+  .badge {
+    padding: 4px 12px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  
+  .badge-success {
+    background: #dcfce7;
+    color: #166534;
+  }
+  
+  .badge-warning {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  
+  .badge-danger {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  .badge-error {
+    background: #fee2e2;
+    color: #dc2626;
+  }
+
+  .badge-rejected {
+    background: #fee2e2;
+    color: #dc2626;
+    border: 1px solid #fecaca;
+  }
+
+  .badge-draft {
+    background: #f3f4f6;
+    color: #6b7280;
+    border: 1px solid #e5e7eb;
+  }
+
+  .badge-offline {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+  
+  .badge-info {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  
+  .badge-default {
+    background: #f1f5f9;
+    color: #475569;
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    color: rgba(255,255,255,0.7);
+    border-radius: 8px;
+    margin: 2px 12px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  
+  .sidebar-item:hover {
+    background: rgba(255,255,255,0.08);
+    color: white;
+  }
+  
+  .sidebar-item.active {
+    background: rgba(255,255,255,0.12);
+    color: white;
+    border-left: 3px solid #c9a84c;
+  }
+
+  .progress-bar {
+    height: 8px;
+    border-radius: 4px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+  
+  .progress-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.5s ease;
+  }
+
+  /* Segmented progress bar */
+  .progress-segmented {
+    display: flex;
+    gap: 2px;
+    height: 8px;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .progress-segment {
+    flex: 1;
+    background: #e2e8f0;
+    transition: all 0.3s ease;
+  }
+
+  .progress-segment.completed {
+    background: #16a34a;
+  }
+
+  .progress-segment.in-progress {
+    background: #c9a84c;
+  }
+
+  .progress-segment.pending {
+    background: #e2e8f0;
+  }
+
+  .progress-segment.rejected {
+    background: #dc2626;
+  }
+
+  /* Tooltip */
+  .tooltip-wrapper {
+    position: relative;
+  }
+
+  .tooltip-content {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1e293b;
+    color: white;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 100;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.2s ease;
+    pointer-events: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+
+  .tooltip-content::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: #1e293b;
+  }
+
+  .tooltip-wrapper:hover .tooltip-content {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  /* Help FAB */
+  .help-fab {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    z-index: 40;
+  }
+
+  /* Card hover */
+  .card-hover {
+    transition: all 0.2s ease;
+  }
+
+  .card-hover:hover {
+    background-color: #f8fafc;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  }
+
+  /* Checkbox */
+  .checkbox-sm {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 2px solid #d1d5db;
+    cursor: pointer;
+    accent-color: #1a365d;
+  }
+}
+
+@layer utilities {
+  .text-navy { color: #1a365d; }
+  .bg-navy { background-color: #1a365d; }
+  .text-gold { color: #c9a84c; }
+  .bg-gold { background-color: #c9a84c; }
+}
