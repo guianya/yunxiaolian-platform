@@ -93,15 +93,23 @@ API 文档（Swagger UI）：`http://localhost:8000/api/docs`
 | 会话/项目 | `GET /api/sessions` `GET/POST /api/sessions/{id}/messages` `POST /api/sessions/{id}/status` `GET /api/projects` |
 | AI 匹配 | `GET /api/match/recommend/{demand_id}`（规则引擎 v1：标签重合 + 类型契合 + 供需互补） |
 | 入驻 | `GET /api/enterprises` `POST /api/enterprises/apply` `POST /api/enterprises/{id}/review` `GET /api/institutions` |
-| 资源库 | `GET/POST /api/resources/{talents\|professors\|patents\|research}` |
+| 资源库 | `GET/POST /api/resources/{talents\|professors\|professor-needs\|courses\|patents\|research\|jobs\|equipment\|training-programs}` `POST /api/resources/{kind}/{id}/review` |
+| 通知/统计 | `GET /api/notifications` `POST /api/notifications/{id}/read` `POST /api/notifications/read-all` `GET /api/stats/me` |
 | 数据资产 | `GET/POST /api/assets` `POST /api/assets/{id}/authorize` `GET /api/authorizations` |
 | 管理端 | `GET /api/admin/stats` `GET /api/admin/review-queue` `GET /api/admin/audit-logs` |
 
 ## 前后端集成现状
 
-已接通真实 API 的页面：登录/注册（用户端、高校端）、用户端「供需撮合」（四象限列表、我的发布、洽谈管理、AI 匹配弹窗、合作项目）、「撮合大厅」。
+已接通真实 API 的页面：
 
-其余页面（数据资产管理子页、管理端各模块等）当前仍使用页面内置演示数据渲染，对应的**后端 API 已全部就绪**，按 `src/lib/match.ts` 的模式（fetch 替换 mock 数组、失败降级）即可逐页接入。
+- **认证**：用户端 / 高校端登录注册（含离线演示降级）
+- **用户端**：工作台（个人统计、热门供给）、供需撮合（四象限列表、我的发布、洽谈管理、AI 匹配、合作项目）、撮合大厅、人才招聘、产业教授、专利成果、科研合作、企业入驻（我的申请）
+- **高校端**：工作台（个人统计、热门供给）、消息中心（真实站内通知 + 已读同步）、人才招聘、产业教授、专利成果、科研合作（含企业需求）
+- **管理端**：管理首页（平台统计、审核队列）、入驻审核（真实审核通过/驳回）、撮合管理（需求审核、洽谈意向、合作会话、项目追踪）、数据资产、授权审批（共享记录）、运营监管
+
+以上页面均遵循「API 优先、失败降级到内置演示数据」的模式，后端不可达时页面仍可浏览。
+
+仍为静态展示的页面：管理端人才/科研/教授/专利四个说明性模块、高校端机构/内容/就业管理页、落地页——以介绍性内容为主，无对应业务数据流。
 
 ## 环境变量
 
