@@ -5,8 +5,9 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from .models import (
-    AuditLog, DataAsset, Demand, Enterprise, Institution, Intent, Message,
-    Patent, Professor, Project, ResearchProject, Talent, TalkSession, User,
+    AuditLog, Course, DataAsset, Demand, Enterprise, Equipment, Institution, Intent,
+    Job, Message, Notification, Patent, Professor, ProfessorNeed, Project,
+    ResearchProject, Talent, TalkSession, TrainingProgram, User,
 )
 from .security import hash_password
 
@@ -253,41 +254,156 @@ def seed_if_empty(db: Session) -> None:
     ]
     db.add_all(projects)
 
-    # ── 人才 / 教授 / 专利 / 科研课题 ─────────────────────
+    # ── 人才库 / 简历 ─────────────────────────────────────
     db.add_all([
-        Talent(name="陈思远", title="算法工程师", org="智云科技有限公司", field="计算机视觉",
-               tags=["AI", "视觉识别"], intro="5年工业视觉检测算法经验，主导过3个落地项目。"),
-        Talent(name="林晓彤", title="数据分析师", org="校友金融科技公司", field="金融科技",
-               tags=["FinTech", "大数据"], intro="擅长风控建模与数据挖掘。"),
-        Talent(name="赵启铭", title="嵌入式工程师", org="智联物联科技有限公司", field="物联网",
-               tags=["IoT", "边缘计算"], intro="边缘计算设备研发方向。"),
+        Talent(name="李明", major="计算机科学与技术", grade="2026届硕士", gpa="3.8/4.0",
+               skills=["React", "TypeScript", "Node.js"], expect_position="前端开发", expect_city="杭州",
+               status="interview", match_score=92, source="校企联合培养", projects=3, awards="ACM银牌"),
+        Talent(name="王芳", major="人工智能", grade="2026届博士", gpa="3.9/4.0",
+               skills=["PyTorch", "NLP", "计算机视觉"], expect_position="AI算法工程师", expect_city="北京",
+               status="reviewed", match_score=88, source="平台投递", projects=5, awards="CCF-A 3篇"),
+        Talent(name="张伟", major="机械工程", grade="2025届本科", gpa="3.6/4.0",
+               skills=["SolidWorks", "AutoCAD", "ANSYS"], expect_position="机械设计", expect_city="深圳",
+               status="pending", match_score=85, source="实习转正", projects=2, awards="机械创新大赛一等奖"),
+        Talent(name="陈静", major="软件工程", grade="2026届硕士", gpa="3.7/4.0",
+               skills=["Java", "Spring Boot", "MySQL"], expect_position="后端开发", expect_city="上海",
+               status="hired", match_score=90, source="校友推荐", projects=4, awards="挑战杯省金"),
+    ])
+
+    # ── 产业教授 / 聘任需求 / 课程 ─────────────────────────
+    db.add_all([
+        Professor(name="张建国", title="高级工程师", company="华为技术有限公司", industry="通信技术",
+                  field="5G/6G通信", experience="15年", education="博士", status="active",
+                  courses=["移动通信原理", "5G网络架构"], students=156,
+                  achievements=["主导3项国际标准制定", "发明专利20项"], school="浙江大学", hire_date="2023-09"),
+        Professor(name="李慧敏", title="技术总监", company="阿里巴巴达摩院", industry="人工智能",
+                  field="大模型/NLP", experience="12年", education="博士", status="active",
+                  courses=["自然语言处理", "大模型技术导论"], students=128,
+                  achievements=["ACL论文10篇", "开源项目Star 5k+"], school="清华大学", hire_date="2024-03"),
+        Professor(name="王志强", title="首席科学家", company="宁德时代", industry="新能源",
+                  field="固态电池", experience="18年", education="博士", status="active",
+                  courses=["电化学储能", "新能源材料"], students=95,
+                  achievements=["发明专利50+项", "国家科技进步二等奖"], school="华中科技大学", hire_date="2023-06"),
     ])
     db.add_all([
-        Professor(name="王教授", title="教授 / 实验室负责人", org="计算机学院AI实验室",
-                  research_area="计算机视觉、深度学习", achievements="主持国家自然科学基金2项，发表CCF-A论文15篇。"),
-        Professor(name="李教授", title="副院长 / 教授", org="材料科学与工程学院",
-                  research_area="纳米材料、涂层技术", achievements="授权发明专利20余项，获省科技进步一等奖。"),
-        Professor(name="刘教授", title="实验室主任", org="化工学院新能源实验室",
-                  research_area="固态电池、电解质材料", achievements="授权发明专利12项，与多家头部车企合作。"),
+        ProfessorNeed(school="浙江大学", department="计算机学院", course="大模型技术与应用", type="part_time",
+                      requirements="具有大模型研发经验，发表过顶会论文", deadline="2025-08-30", status="recruiting", applicants=5),
+        ProfessorNeed(school="清华大学", department="材料学院", course="新能源材料前沿", type="visiting",
+                      requirements="固态电池领域5年以上研发经验", deadline="2025-09-15", status="recruiting", applicants=3),
+        ProfessorNeed(school="华中科技大学", department="电子信息学院", course="5G通信系统设计", type="part_time",
+                      requirements="通信行业10年以上工程经验", deadline="2025-08-10", status="pending", applicants=0),
     ])
     db.add_all([
-        Patent(title="基于深度学习的目标检测方法", patent_no="ZL202410123456.7", org="计算机学院",
-               inventor="陈教授", category="发明专利", price="20-50万",
-               intro="适用于工业质检、安防监控等场景的目标检测专利。"),
-        Patent(title="固态电解质材料及其制备方法", patent_no="ZL202310654321.2", org="化工学院新能源实验室",
-               inventor="刘教授", category="发明专利", price="100-300万",
-               intro="固态电池核心材料专利池，可独家或非独家授权。"),
-        Patent(title="5G通信信道估计优化方法", patent_no="ZL202220987654.3", org="华讯通信技术有限公司",
-               inventor="黄总", category="发明专利", price="面议", intro="5G核心专利池之一。"),
+        Course(name="移动通信原理", professor="张建国", company="华为", students=86, hours=48, semester="2025春", mode="线上线下混合", evaluation="4.8"),
+        Course(name="自然语言处理", professor="李慧敏", company="阿里", students=72, hours=48, semester="2025春", mode="线上直播", evaluation="4.9"),
+        Course(name="电化学储能", professor="王志强", company="宁德时代", students=58, hours=32, semester="2025春", mode="线下授课", evaluation="4.7"),
     ])
+
+    # ── 专利 ─────────────────────────────────────────────
     db.add_all([
-        ResearchProject(title="工业视觉缺陷检测算法研究", org="计算机学院AI实验室", leader="王教授",
-                        field="人工智能", budget="50-80万", intro="面向工业质检场景的高精度缺陷检测算法。"),
-        ResearchProject(title="纳米涂层材料航空应用研究", org="材料科学与工程学院", leader="李教授",
-                        field="新材料", budget="100-200万", intro="纳米涂层在航空航天领域的应用验证。"),
-        ResearchProject(title="图神经网络风控建模", org="经济管理学院", leader="张主任",
-                        field="金融科技", budget="面议", intro="基于图神经网络的金融风控联合研究。"),
+        Patent(name="一种基于Transformer的图像分割方法及系统", type="invention", category="人工智能",
+               school="浙江大学", department="计算机学院", inventor="陈明, 李华", status="authorized",
+               apply_date="2023-05-12", patent_no="ZL202310123456.7",
+               abstract="本发明提出了一种基于改进Transformer架构的图像分割方法，通过引入多尺度注意力机制，显著提升了分割精度。",
+               value="高", tags=["计算机视觉", "深度学习"], views=1256, intents=8, is_cooperation=True),
+        Patent(name="固态电解质薄膜制备装置及方法", type="invention", category="新能源",
+               school="清华大学", department="材料学院", inventor="李华, 王强", status="pending",
+               apply_date="2024-08-15", patent_no="ZL202420987654.3",
+               abstract="本发明涉及一种固态电解质薄膜的制备装置，采用磁控溅射与化学气相沉积联用技术。",
+               value="极高", tags=["固态电池", "纳米材料"], views=2341, intents=15, is_cooperation=True),
+        Patent(name="农业大棚智能温控系统", type="utility", category="物联网",
+               school="华中科技大学", department="电子信息学院", inventor="王刚", status="authorized",
+               apply_date="2022-11-03", patent_no="ZL202211567890.1",
+               abstract="本实用新型提供了一种基于物联网技术的农业大棚智能温控系统。",
+               value="中", tags=["物联网", "智慧农业"], views=892, intents=4, is_cooperation=False),
+        Patent(name="一种量子密钥分发系统", type="invention", category="量子通信",
+               school="中国科学技术大学", department="物理学院", inventor="张量子, 李光子", status="public",
+               apply_date="2025-01-20", patent_no="CN202510012345.6",
+               abstract="本发明提出了一种基于纠缠光子对的量子密钥分发系统。",
+               value="极高", tags=["量子通信", "加密技术"], views=1876, intents=12, is_cooperation=True),
+        Patent(name="基于联邦学习的隐私计算平台", type="invention", category="人工智能",
+               school="上海交通大学", department="人工智能学院", inventor="赵联邦, 钱安全", status="public",
+               apply_date="2024-06-01", patent_no="CN202410567890.2",
+               abstract="本平台采用联邦学习框架，实现数据不出域的联合建模。",
+               value="高", tags=["联邦学习", "隐私计算"], views=1567, intents=9, is_cooperation=True),
     ])
+
+    # ── 科研项目 ──────────────────────────────────────────
+    db.add_all([
+        ResearchProject(title="基于深度学习的工业缺陷检测系统", category="人工智能", school="浙江大学",
+                        team="智能视觉实验室", leader="陈教授", budget="80万", progress=65, status="recruiting",
+                        start_date="2025-03", end_date="2026-03", partners=3, outputs="论文2篇 / 专利1项",
+                        tags=["计算机视觉", "深度学习"]),
+        ResearchProject(title="新型固态电池材料研发", category="新能源", school="清华大学",
+                        team="能源材料实验室", leader="李教授", budget="200万", progress=30, status="recruiting",
+                        start_date="2025-01", end_date="2027-12", partners=2, outputs="专利2项",
+                        tags=["固态电池", "纳米材料"]),
+        ResearchProject(title="5G+AIoT智慧农业平台", category="物联网", school="华中科技大学",
+                        team="物联网实验室", leader="王教授", budget="120万", progress=85, status="in_progress",
+                        start_date="2024-09", end_date="2025-09", partners=5, outputs="软著3项 / 专利1项",
+                        tags=["5G", "物联网"]),
+    ])
+
+    # ── 招聘岗位 ──────────────────────────────────────────
+    db.add_all([
+        Job(title="前端开发工程师（实习生）", type="internship", department="计算机学院", company="智云科技有限公司",
+            location="杭州", salary="200-250/天", applicants=45, status="active", publish_date="2025-07-01",
+            deadline="2025-08-15", views=1280, source="校友企业", review_status="approved"),
+        Job(title="AI算法研究员", type="fulltime", department="人工智能学院", company="达摩院",
+            location="北京", salary="25-40K", applicants=32, status="active", publish_date="2025-06-28",
+            deadline="2025-08-30", views=956, source="平台推荐", review_status="approved"),
+        Job(title="新媒体运营实习生", type="internship", department="传媒学院", company="蓝海传媒集团",
+            location="上海", salary="150-200/天", applicants=28, status="active", publish_date="2025-07-05",
+            deadline="2025-07-31", views=742, source="校友企业", review_status="approved"),
+        Job(title="机械设计工程师", type="fulltime", department="机械工程学院", company="精密制造集团",
+            location="深圳", salary="18-28K", applicants=19, status="paused", publish_date="2025-06-15",
+            deadline="2025-08-20", views=534, source="企业入驻", review_status="approved"),
+        Job(title="嵌入式软件开发", type="fulltime", department="电子信息学院", company="智联物联科技",
+            location="成都", salary="20-35K", applicants=24, status="active", publish_date="2025-07-02",
+            deadline="2025-09-01", views=689, source="校友企业", review_status="approved"),
+        Job(title="大模型算法工程师", type="fulltime", department="计算机学院", company="智云科技有限公司",
+            location="杭州", salary="30-50K", applicants=0, status="active", publish_date="2025-07-18",
+            deadline="2025-09-30", views=12, source="校友企业", review_status="reviewing"),
+    ])
+
+    # ── 科研设备 ──────────────────────────────────────────
+    db.add_all([
+        Equipment(name="高分辨透射电子显微镜", model="TEM-F30", lab="材料分析中心", status="available",
+                  price="2000元/小时", specs=["分辨率0.1nm", "加速电压300kV"], bookings=156),
+        Equipment(name="深度学习计算集群", model="NVIDIA DGX-A100", lab="AI计算中心", status="available",
+                  price="500元/小时", specs=["8x A100 GPU", "1TB内存"], bookings=342),
+        Equipment(name="质谱联用仪", model="LC-MS/MS", lab="化学分析中心", status="busy",
+                  price="800元/小时", specs=["分辨率>100k", "质量精度<1ppm"], bookings=89),
+    ])
+
+    # ── 定向培养项目 ──────────────────────────────────────
+    db.add_all([
+        TrainingProgram(name="阿里云前端工程师定向培养", company="阿里云", department="计算机学院", students=24,
+                        status="进行中", start_date="2025-03-01", end_date="2025-08-31",
+                        completion_rate=78, placement_rate=65, tags=["React", "云原生"]),
+        TrainingProgram(name="华为ICT精英实训营", company="华为技术", department="电子信息学院", students=18,
+                        status="进行中", start_date="2025-04-01", end_date="2025-09-30",
+                        completion_rate=85, placement_rate=72, tags=["5G", "网络工程"]),
+        TrainingProgram(name="宁德时代新能源工程师计划", company="宁德时代", department="材料学院", students=12,
+                        status="已结营", start_date="2024-09-01", end_date="2025-03-01",
+                        completion_rate=92, placement_rate=83, tags=["固态电池", "材料科学"]),
+    ])
+
+    # ── 站内通知（王教授视角，供校方消息中心演示）────────────
+    notices = [
+        ("洽谈申请", "【计算机视觉算法研发】收到新的洽谈意向", "智云科技有限公司发起合作洽谈，寻求联合开发工业质检算法。", "unread", "智云科技有限公司", "查看意向", "/school/match", 0),
+        ("洽谈回复", "【云计算资源合作】洽谈意向已被同意", "蓝海数据服务有限公司已同意您的洽谈意向，可以进入合作会话。", "unread", "蓝海数据服务有限公司", "进入会话", "/school/match", 1),
+        ("需求审核", "【人才招聘需求】已通过平台审核", "您的「金融科技人才培养计划」需求已通过审核，现已上线招募。", "unread", "云校联平台", "查看需求", "/school/match", 2),
+        ("洽谈申请", "【物联网传感器采购】收到新的洽谈意向", "智联物联科技有限公司发起合作洽谈，可提供高精度工业级传感器。", "unread", "智联物联科技有限公司", "查看意向", "", 3),
+        ("合作达成", "【云计算资源合作】已成功签约", "您与蓝海数据服务有限公司的云计算资源合作已正式签约。", "read", "蓝海数据服务有限公司", "", "", 26),
+        ("系统通知", "平台发布《数据共享规范 V2.0》", "新版规范已生效，请及时了解更新内容。", "read", "云校联平台", "", "", 30),
+    ]
+    for ntype, title, desc, status, sender, action, link, hours_ago in notices:
+        n = Notification(user_id=wang_prof.id, type=ntype, title=title, desc=desc,
+                         status=status, sender=sender, action=action, action_link=link)
+        n.created_at = _dt(0, 9, 0) - timedelta(hours=hours_ago)
+        db.add(n)
+
 
     # ── 数据资产 ─────────────────────────────────────────
     db.add_all([

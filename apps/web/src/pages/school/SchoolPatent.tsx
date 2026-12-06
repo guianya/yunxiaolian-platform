@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen, Search, Plus, Eye, Download, Users, Building2, Calendar,
@@ -6,9 +6,10 @@ import {
   BarChart3, ArrowUpRight, Target, Zap, FileText
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from 'recharts';
 
-const patents = [
+const mockPatents = [
   { id: 1, name: '一种基于Transformer的图像分割方法及系统', type: 'invention', category: '人工智能', school: '浙江大学', department: '计算机学院', inventor: '陈明, 李华', status: 'authorized', applyDate: '2023-05-12', patentNo: 'ZL202310123456.7', abstract: '本发明提出了一种基于改进Transformer架构的图像分割方法，通过引入多尺度注意力机制，显著提升了分割精度。', value: '高', tags: ['计算机视觉', '深度学习'], views: 1256, intents: 8, isCooperation: true, isFaved: true },
   { id: 2, name: '固态电解质薄膜制备装置及方法', type: 'invention', category: '新能源', school: '清华大学', department: '材料学院', inventor: '李华, 王强', status: 'pending', applyDate: '2024-08-15', patentNo: 'ZL202420987654.3', abstract: '本发明涉及一种固态电解质薄膜的制备装置，采用磁控溅射与化学气相沉积联用技术。', value: '极高', tags: ['固态电池', '纳米材料'], views: 2341, intents: 15, isCooperation: true, isFaved: false },
   { id: 3, name: '农业大棚智能温控系统', type: 'utility', category: '物联网', school: '华中科技大学', department: '电子信息学院', inventor: '王刚', status: 'authorized', applyDate: '2022-11-03', patentNo: 'ZL202211567890.1', abstract: '本实用新型提供了一种基于物联网技术的农业大棚智能温控系统。', value: '中', tags: ['物联网', '智慧农业'], views: 892, intents: 4, isCooperation: false, isFaved: false },
@@ -59,6 +60,20 @@ export default function SchoolPatent() {
   const [favItems, setFavItems] = useState<Set<number>>(new Set([1, 4]));
   const [activeTab, setActiveTab] = useState<'list' | 'analytics' | 'transfer'>('list');
   const [showDetailId, setShowDetailId] = useState<number | null>(null);
+
+  const [patents, setPatents] = useState(mockPatents);
+
+  useEffect(() => {
+    resourceService.list('patents').then((rows: any[]) => {
+      if (rows.length) setPatents(rows.map((p: any) => ({
+        id: p.id, name: p.name, type: p.type, category: p.category, school: p.school,
+        department: p.department, inventor: p.inventor, status: p.status,
+        applyDate: p.apply_date, patentNo: p.patent_no, abstract: p.abstract,
+        value: p.value, tags: p.tags || [], views: p.views, intents: p.intents,
+        isCooperation: !!p.is_cooperation, isFaved: false,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const filtered = patents.filter(p => {
     const mc = filterCategory === 'all' || p.category === filterCategory;

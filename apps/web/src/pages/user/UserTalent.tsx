@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users, Search, Plus, Eye, Briefcase, GraduationCap, MapPin,
@@ -6,6 +6,7 @@ import {
   Target, School, TrendingUp, Filter, BookmarkCheck
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const typeMap: Record<string, { label: string; color: string }> = {
@@ -14,7 +15,7 @@ const typeMap: Record<string, { label: string; color: string }> = {
   parttime: { label: '兼职', color: 'bg-amber-50 text-amber-700' }
 };
 
-const talentPool = [
+const mockTalentPool = [
   { id: 1, name: '李明', major: '计算机科学与技术', grade: '2026届硕士', gpa: '3.8/4.0', skills: ['React', 'TypeScript', 'Node.js'], expectPosition: '前端开发', expectCity: '杭州', status: '可联系', matchScore: 92, source: '校企联合培养', projects: 3, awards: 'ACM银牌' },
   { id: 2, name: '王芳', major: '人工智能', grade: '2026届博士', gpa: '3.9/4.0', skills: ['PyTorch', 'NLP', '计算机视觉'], expectPosition: 'AI算法工程师', expectCity: '北京', status: '面试中', matchScore: 88, source: '平台投递', projects: 5, awards: 'CCF-A 3篇' },
   { id: 3, name: '张伟', major: '机械工程', grade: '2025届本科', gpa: '3.6/4.0', skills: ['SolidWorks', 'AutoCAD', 'ANSYS'], expectPosition: '机械设计', expectCity: '深圳', status: '可联系', matchScore: 85, source: '实习转正', projects: 2, awards: '机械创新大赛一等奖' },
@@ -39,13 +40,34 @@ export default function UserTalent() {
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [selectedJob, setSelectedJob] = useState<any>(null);
 
-  const jobPosts = [
+  const mockJobPosts = [
     { id: 1, title: '前端开发工程师（实习生）', type: 'internship', company: '智云科技有限公司', location: '杭州', salary: '200-250/天', applicants: 45, status: 'active', deadline: '2025-08-15', tags: ['React', 'TypeScript'], isFaved: false },
     { id: 2, title: 'AI算法工程师', type: 'fulltime', company: '智云科技有限公司', location: '北京', salary: '25-40K', applicants: 32, status: 'active', deadline: '2025-08-30', tags: ['PyTorch', 'NLP'], isFaved: true },
     { id: 3, title: '新媒体运营实习生', type: 'internship', company: '蓝海传媒', location: '上海', salary: '150-200/天', applicants: 28, status: 'active', deadline: '2025-07-31', tags: ['内容运营', '短视频'], isFaved: false },
     { id: 4, title: '机械设计工程师', type: 'fulltime', company: '精密制造集团', location: '深圳', salary: '18-28K', applicants: 19, status: 'active', deadline: '2025-08-20', tags: ['SolidWorks', 'AutoCAD'], isFaved: false },
     { id: 5, title: '嵌入式软件开发', type: 'fulltime', company: '智联物联科技', location: '成都', salary: '20-35K', applicants: 24, status: 'active', deadline: '2025-09-01', tags: ['C/C++', 'RTOS'], isFaved: true },
   ];
+
+  const [jobPosts, setJobPosts] = useState(mockJobPosts);
+  const [talentPool, setTalentPool] = useState(mockTalentPool);
+
+  useEffect(() => {
+    resourceService.list('jobs').then((rows: any[]) => {
+      if (rows.length) setJobPosts(rows.map((j: any) => ({
+        id: j.id, title: j.title, type: j.type, company: j.company, location: j.location,
+        salary: j.salary, applicants: j.applicants, status: j.status, deadline: j.deadline,
+        tags: j.tags || [], isFaved: false,
+      })));
+    }).catch(() => {});
+    resourceService.list('talents').then((rows: any[]) => {
+      if (rows.length) setTalentPool(rows.map((t: any) => ({
+        id: t.id, name: t.name, major: t.major, grade: t.grade, gpa: t.gpa,
+        skills: t.skills || [], expectPosition: t.expect_position, expectCity: t.expect_city,
+        status: ({ interview: '面试中', hired: '已录用' } as Record<string, string>)[t.status] || '可联系',
+        matchScore: t.match_score, source: t.source, projects: t.projects, awards: t.awards,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const filteredJobs = jobPosts.filter(j => {
     const matchType = filterType === 'all' || j.type === filterType;

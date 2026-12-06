@@ -15,6 +15,7 @@ from ..db import get_db
 from ..deps import get_current_user, require_roles
 from ..models import AuditLog, Demand, Intent, Message, Project, TalkSession, User
 from ..schemas import IntentIn, IntentResponseIn, MessageIn, SessionStatusIn
+from .notifications import notify
 
 router = APIRouter(tags=["match"])
 
@@ -111,6 +112,10 @@ def create_intent(
     db.add(intent)
     demand.status = "negotiating"
     db.add(AuditLog(actor=user.name, action="发起洽谈", target=demand.title))
+    notify(db, demand.publisher_id, "洽谈申请",
+           f"【{demand.title}】收到新的洽谈意向",
+           f"{intent.target_org or user.name}发起合作洽谈：{body.message[:80]}",
+           sender=intent.target_org or user.name, action="查看意向", action_link="/user/match")
     db.commit()
     db.refresh(intent)
     return _intent_out(db, intent, user)
@@ -122,7 +127,9 @@ def list_intents(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    if box == "outgoing":
+    if user.role == "admin":
+        stmt = select(Intent)
+    elif box == "outgoing":
         stmt = select(Intent).where(Intent.sender_id == user.id)
     else:
         stmt = select(Intent).where(Intent.receiver_id == user.id)
@@ -168,9 +175,17 @@ def respond_intent(
             )
         )
         db.add(AuditLog(actor=user.name, action="同意洽谈", target=demand.title))
+        notify(db, intent.sender_id, "洽谈回复",
+               f"【{demand.title}】洽谈意向已被同意",
+               f"{user.name} 已同意您的洽谈意向，可以进入合作会话。",
+               sender=demand.org, action="进入会话", action_link="/user/match")
     else:
         intent.status = "rejected"
         db.add(AuditLog(actor=user.name, action="拒绝洽谈", target=demand.title))
+        notify(db, intent.sender_id, "洽谈回复",
+               f"【{demand.title}】洽谈意向被拒绝",
+               f"{user.name} 拒绝了您的洽谈意向。",
+               sender=demand.org)
     _derive_demand_status(db, demand)
     db.commit()
     return _intent_out(db, intent, user)
@@ -200,12 +215,15 @@ def _session_out(db: Session, s: TalkSession) -> dict:
 
 @router.get("/sessions")
 def list_sessions(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    stmt = (
-        select(TalkSession)
-        .join(Intent, TalkSession.intent_id == Intent.id)
-        .where((Intent.sender_id == user.id) | (Intent.receiver_id == user.id))
-        .order_by(TalkSession.id.desc())
-    )
+    if user.role == "admin":
+        stmt = select(TalkSession).order_by(TalkSession.id.desc())
+    else:
+        stmt = (
+            select(TalkSession)
+            .join(Intent, TalkSession.intent_id == Intent.id)
+            .where((Intent.sender_id == user.id) | (Intent.receiver_id == user.id))
+            .order_by(TalkSession.id.desc())
+        )
     sessions = db.scalars(stmt).all()
     return [_session_out(db, s) for s in sessions]
 
@@ -309,9 +327,14 @@ def update_session_status(
         )
         db.add(project)
         db.add(AuditLog(actor=user.name, action="达成合作", target=demand.title))
+        other = intent.sender_id if intent.receiver_id == user.id else intent.receiver_id
+        notify(db, other, "合作达成", f"【{demand.title}】已达成合作",
+               "双方已确认合作，项目已生成。", sender=demand.org)
     else:
         intent.status = "terminated"
         db.add(AuditLog(actor=user.name, action="终止洽谈", target=demand.title))
+        other = intent.sender_id if intent.receiver_id == user.id else intent.receiver_id
+        notify(db, other, "洽谈终止", f"【{demand.title}】洽谈已终止", sender=demand.org)
     _derive_demand_status(db, demand)
     db.commit()
     out = _session_out(db, session)

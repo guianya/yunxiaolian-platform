@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FlaskConical, Search, Plus, Eye, Users, Building2, Award,
@@ -6,6 +6,7 @@ import {
   TrendingUp, FileText, Handshake, Clock
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const statusMap: Record<string, { label: string; color: string }> = {
@@ -28,26 +29,57 @@ export default function UserResearch() {
   const [showCooperateModal, setShowCooperateModal] = useState(false);
   const [selectedProject, setSelectedProject] = useState<any>(null);
 
-  const projects = [
+  const mockProjects = [
     { id: 1, title: '基于深度学习的工业缺陷检测系统', category: '人工智能', school: '浙江大学', team: '智能视觉实验室', leader: '陈教授', budget: '80万', progress: 65, status: 'recruiting', startDate: '2025-03', endDate: '2026-03', partners: 3, outputs: '论文2篇 / 专利1项', tags: ['计算机视觉', '深度学习'] },
     { id: 2, title: '新型固态电池材料研发', category: '新能源', school: '清华大学', team: '能源材料实验室', leader: '李教授', budget: '200万', progress: 30, status: 'recruiting', startDate: '2025-01', endDate: '2027-12', partners: 2, outputs: '专利2项', tags: ['固态电池', '纳米材料'] },
     { id: 3, title: '5G+AIoT智慧农业平台', category: '物联网', school: '华中科技大学', team: '物联网实验室', leader: '王教授', budget: '120万', progress: 85, status: 'in_progress', startDate: '2024-09', endDate: '2025-09', partners: 5, outputs: '软著3项 / 专利1项', tags: ['5G', '物联网'] },
   ];
 
-  const patents = [
+  const mockPatents = [
     { id: 1, name: '一种基于Transformer的图像分割方法', type: '发明专利', school: '浙江大学', inventor: '陈明', status: '已授权', value: '高', tags: ['AI', '图像处理'], intents: 8 },
     { id: 2, name: '固态电解质薄膜制备装置', type: '实用新型', school: '清华大学', inventor: '李华', status: '实审中', value: '极高', tags: ['新能源', '材料'], intents: 15 },
   ];
 
-  const equipment = [
+  const mockEquipment = [
     { id: 1, name: '高分辨透射电子显微镜', model: 'TEM-F30', lab: '材料分析中心', school: '浙江大学', status: 'available', price: '2000元/小时', specs: ['分辨率0.1nm', '加速电压300kV'], bookings: 156 },
     { id: 2, name: '深度学习计算集群', model: 'NVIDIA DGX-A100', lab: 'AI计算中心', school: '清华大学', status: 'available', price: '500元/小时', specs: ['8x A100 GPU', '1TB内存'], bookings: 342 },
   ];
 
-  const myNeeds = [
+  const mockMyNeeds = [
     { id: 1, title: '智能制造视觉检测算法优化', category: '人工智能', budget: '50-80万', deadline: '2025-09-30', status: 'published', responses: 5, views: 245 },
     { id: 2, title: '固态电池中试线技术攻关', category: '新能源', budget: '200-500万', deadline: '2025-12-31', status: 'published', responses: 3, views: 189 },
   ];
+
+  const [projects, setProjects] = useState(mockProjects);
+  const [patents, setPatents] = useState(mockPatents);
+  const [equipment, setEquipment] = useState(mockEquipment);
+  const [myNeeds, setMyNeeds] = useState(mockMyNeeds);
+
+  useEffect(() => {
+    resourceService.list('research').then((rows: any[]) => {
+      if (rows.length) setProjects(rows.map((p: any) => ({
+        id: p.id, title: p.title, category: p.category, school: p.school, team: p.team,
+        leader: p.leader, budget: p.budget, progress: p.progress, status: p.status,
+        startDate: p.start_date, endDate: p.end_date, partners: p.partners,
+        outputs: p.outputs, tags: p.tags || [],
+      })));
+    }).catch(() => {});
+    resourceService.list('patents').then((rows: any[]) => {
+      if (rows.length) setPatents(rows.map((p: any) => ({
+        id: p.id, name: p.name,
+        type: ({ invention: '发明专利', utility: '实用新型', design: '外观设计' } as Record<string, string>)[p.type] || p.type,
+        school: p.school, inventor: p.inventor,
+        status: ({ authorized: '已授权', pending: '实审中', public: '已公开' } as Record<string, string>)[p.status] || p.status,
+        value: p.value, tags: p.tags || [], intents: p.intents,
+      })));
+    }).catch(() => {});
+    resourceService.list('equipment').then((rows: any[]) => {
+      if (rows.length) setEquipment(rows.map((e: any) => ({
+        id: e.id, name: e.name, model: e.model, lab: e.lab, school: e.school || '',
+        status: e.status, price: e.price, specs: e.specs || [], bookings: e.bookings,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const toggleFav = (id: number) => {
     setFavItems(prev => {

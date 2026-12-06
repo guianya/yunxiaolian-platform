@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserCog, Search, Plus, Eye, Users, Building2, GraduationCap,
@@ -6,6 +6,7 @@ import {
   CheckCircle, XCircle, Clock, TrendingUp, Target, School, FileText
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const typeMap: Record<string, { label: string; color: string }> = {
@@ -33,23 +34,52 @@ export default function SchoolProfessor() {
   const [activeTab, setActiveTab] = useState<'professors' | 'needs' | 'courses' | 'analytics'>('professors');
   const [showCreateNeedModal, setShowCreateNeedModal] = useState(false);
 
-  const professors = [
+  const mockProfessors = [
     { id: 1, name: '张建国', title: '高级工程师', company: '华为技术有限公司', industry: '通信技术', field: '5G/6G通信', experience: '15年', education: '博士', status: 'active', courses: ['移动通信原理', '5G网络架构'], students: 156, achievements: ['主导3项国际标准制定', '发明专利20项'], school: '浙江大学', hireDate: '2023-09' },
     { id: 2, name: '李慧敏', title: '技术总监', company: '阿里巴巴达摩院', industry: '人工智能', field: '大模型/NLP', experience: '12年', education: '博士', status: 'active', courses: ['自然语言处理', '大模型技术导论'], students: 128, achievements: ['ACL论文10篇', '开源项目Star 5k+'], school: '清华大学', hireDate: '2024-03' },
     { id: 3, name: '王志强', title: '首席科学家', company: '宁德时代', industry: '新能源', field: '固态电池', experience: '18年', education: '博士', status: 'active', courses: ['电化学储能', '新能源材料'], students: 95, achievements: ['发明专利50+项', '国家科技进步二等奖'], school: '华中科技大学', hireDate: '2023-06' },
   ];
 
-  const needs = [
+  const mockNeeds = [
     { id: 1, school: '浙江大学', department: '计算机学院', course: '大模型技术与应用', type: 'part_time', requirements: '具有大模型研发经验，发表过顶会论文', deadline: '2025-08-30', status: 'recruiting', applicants: 5 },
     { id: 2, school: '清华大学', department: '材料学院', course: '新能源材料前沿', type: 'visiting', requirements: '固态电池领域5年以上研发经验', deadline: '2025-09-15', status: 'recruiting', applicants: 3 },
     { id: 3, school: '华中科技大学', department: '电子信息学院', course: '5G通信系统设计', type: 'part_time', requirements: '通信行业10年以上工程经验', deadline: '2025-08-10', status: 'pending', applicants: 0 },
   ];
 
-  const courses = [
+  const mockCourses = [
     { id: 1, name: '移动通信原理', professor: '张建国', company: '华为', students: 86, hours: 48, semester: '2025春', mode: '线上线下混合', evaluation: 4.8 },
     { id: 2, name: '自然语言处理', professor: '李慧敏', company: '阿里', students: 72, hours: 48, semester: '2025春', mode: '线上直播', evaluation: 4.9 },
     { id: 3, name: '电化学储能', professor: '王志强', company: '宁德时代', students: 58, hours: 32, semester: '2025春', mode: '线下授课', evaluation: 4.7 },
   ];
+
+  const [professors, setProfessors] = useState(mockProfessors);
+  const [needs, setNeeds] = useState(mockNeeds);
+  const [courses, setCourses] = useState(mockCourses);
+
+  useEffect(() => {
+    resourceService.list('professors').then((rows: any[]) => {
+      if (rows.length) setProfessors(rows.map((p: any) => ({
+        id: p.id, name: p.name, title: p.title, company: p.company, industry: p.industry,
+        field: p.field, experience: p.experience, education: p.education, status: p.status,
+        courses: p.courses || [], students: p.students, achievements: p.achievements || [],
+        school: p.school, hireDate: p.hire_date,
+      })));
+    }).catch(() => {});
+    resourceService.list('professor-needs').then((rows: any[]) => {
+      if (rows.length) setNeeds(rows.map((n: any) => ({
+        id: n.id, school: n.school, department: n.department, course: n.course,
+        type: n.type, requirements: n.requirements, deadline: n.deadline,
+        status: n.status, applicants: n.applicants,
+      })));
+    }).catch(() => {});
+    resourceService.list('courses').then((rows: any[]) => {
+      if (rows.length) setCourses(rows.map((c: any) => ({
+        id: c.id, name: c.name, professor: c.professor, company: c.company,
+        students: c.students, hours: c.hours, semester: c.semester, mode: c.mode,
+        evaluation: Number(c.evaluation) || 0,
+      })));
+    }).catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-5">

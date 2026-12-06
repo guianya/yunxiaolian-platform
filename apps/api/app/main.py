@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import Base, engine, SessionLocal
-from .routers import admin, assets, auth, demands, entry, match, matching, resources
+from .routers import admin, assets, auth, demands, entry, match, matching, notifications, resources, stats
 
 app = FastAPI(title="云校联 API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
@@ -25,6 +25,8 @@ app.include_router(entry.router, prefix="/api")
 app.include_router(resources.router, prefix="/api")
 app.include_router(assets.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(notifications.router, prefix="/api")
+app.include_router(stats.router, prefix="/api")
 
 
 @app.on_event("startup")

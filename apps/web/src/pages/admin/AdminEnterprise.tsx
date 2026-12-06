@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { entryService } from '@/lib/services';
 import { Search, Filter, CheckCircle, XCircle, Eye, Building2, Clock, TrendingUp, UserCheck, AlertTriangle } from 'lucide-react';
 
 const enterpriseTypes = ['全部类型', '初创小微企业', '专精特新企业', '拟上市企业', '上市公司'];
 const statusTypes = ['全部状态', '待审核', '已通过', '已驳回'];
 
-const enterprises = [
+const mockEnterprises = [
   { id: 1, name: '智云科技有限公司', type: '专精特新', founder: '张明 (2015届计算机)', relation: '创始人', status: '待审核', date: '2025-07-11', industry: '人工智能', employees: 120, patents: 15, materials: 3 },
   { id: 2, name: '星辰生物医药公司', type: '专精特新', founder: '周杰 (2009届生物)', relation: '创始人+CTO', status: '待审核', date: '2025-07-11', industry: '生物医药', employees: 180, patents: 22, materials: 3 },
   { id: 3, name: '校友金融科技公司', type: '初创小微', founder: '赵强 (2018届经管)', relation: '创始人', status: '待审核', date: '2025-07-10', industry: '金融科技', employees: 25, patents: 3, materials: 2 },
@@ -27,6 +28,25 @@ export default function AdminEnterprise() {
   const [statusFilter, setStatusFilter] = useState('全部状态');
   const [searchText, setSearchText] = useState('');
   const [detailId, setDetailId] = useState<number | null>(null);
+  const [enterprises, setEnterprises] = useState(mockEnterprises);
+
+  const statusMap: Record<string, string> = { reviewing: '待审核', approved: '已通过', rejected: '已驳回' };
+  const reload = () => {
+    entryService.enterprises('all').then((rows: any[]) => {
+      setEnterprises(rows.map((e: any) => ({
+        id: e.id, name: e.name, type: e.typeTag || '初创小微',
+        founder: `${e.contactPerson || '-'}（${e.alumniYear || ''}${e.alumniMajor || ''}）`,
+        relation: '创始人', status: statusMap[e.status] || e.status, date: e.createdAt,
+        industry: e.industry, employees: e.scale || '-', patents: 0, materials: 0,
+      })));
+    }).catch(() => {});
+  };
+  useEffect(() => { reload(); }, []);
+
+  const reviewEnterprise = (id: number, approve: boolean) => {
+    entryService.review(id, approve, approve ? '' : '资质材料不完整，请补充后重新提交')
+      .then(() => reload()).catch(() => {});
+  };
 
   const filtered = enterprises.filter((e) => {
     const matchType = typeFilter === '全部类型' || e.type === typeFilter;
@@ -120,8 +140,8 @@ export default function AdminEnterprise() {
                       <button onClick={() => setDetailId(detailId === e.id ? null : e.id)} className="p-1.5 rounded-md hover:bg-gray-100 text-gray-500" title="查看"><Eye className="w-4 h-4" /></button>
                       {e.status === '待审核' && (
                         <>
-                          <button className="p-1.5 rounded-md hover:bg-green-50 text-green-600" title="通过"><CheckCircle className="w-4 h-4" /></button>
-                          <button className="p-1.5 rounded-md hover:bg-red-50 text-red-500" title="驳回"><XCircle className="w-4 h-4" /></button>
+                          <button onClick={() => reviewEnterprise(e.id, true)} className="p-1.5 rounded-md hover:bg-green-50 text-green-600" title="通过"><CheckCircle className="w-4 h-4" /></button>
+                          <button onClick={() => reviewEnterprise(e.id, false)} className="p-1.5 rounded-md hover:bg-red-50 text-red-500" title="驳回"><XCircle className="w-4 h-4" /></button>
                         </>
                       )}
                     </div>
@@ -141,8 +161,8 @@ export default function AdminEnterprise() {
             {detail.status === '待审核' && (
               <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1 text-xs text-amber-600"><AlertTriangle className="w-3.5 h-3.5" /> 待审核</span>
-                <button className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 flex items-center gap-1.5"><CheckCircle className="w-4 h-4" /> 通过</button>
-                <button className="px-4 py-2 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600 flex items-center gap-1.5"><XCircle className="w-4 h-4" /> 驳回</button>
+                <button onClick={() => reviewEnterprise(detail.id, true)} className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 flex items-center gap-1.5"><CheckCircle className="w-4 h-4" /> 通过</button>
+                <button onClick={() => reviewEnterprise(detail.id, false)} className="px-4 py-2 bg-red-500 text-white rounded-lg text-sm hover:bg-red-600 flex items-center gap-1.5"><XCircle className="w-4 h-4" /> 驳回</button>
               </div>
             )}
           </div>

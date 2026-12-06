@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   KeyRound, Users, Clock, Ban, CheckCircle, XCircle, AlertTriangle,
   Eye, FileText, Search, Shield, ShieldCheck, ShieldAlert, Settings,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import { ConfirmModal, useConfirmModal, showToast } from '@/components/ModalUtils';
+import { assetService } from '@/lib/services';
 
 // ═══════════════════════════════════════════════════════════
 // Types
@@ -444,6 +445,18 @@ function ApprovalTab() {
 
 function ShareDetailTab() {
   const [shares, setShares] = useState<ShareRecord[]>(shareMockData);
+
+  useEffect(() => {
+    assetService.authorizations().then((rows: any[]) => {
+      if (rows.length) setShares(rows.map((r: any) => ({
+        id: r.id, assetName: `数据资产 #${r.assetId}`, fromOrg: '平台资产库', fromType: '企业' as const,
+        toOrg: r.grantee, toType: '企业' as const,
+        permission: (r.scope === '只读' ? 'view_only' : 'download') as SharePermission,
+        startDate: '', expiryDate: r.expireAt || '-', status: (r.status || 'active') as ShareRecord['status'],
+        isSecret: false,
+      })));
+    }).catch(() => {});
+  }, []);
   const [search, setSearch] = useState('');
   const [permFilter, setPermFilter] = useState<SharePermission | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');

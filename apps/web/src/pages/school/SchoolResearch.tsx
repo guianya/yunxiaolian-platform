@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FlaskConical, Search, Plus, Eye, Users, Building2, Award, CheckCircle,
@@ -6,6 +6,8 @@ import {
   Microscope, Layers, FileText, ArrowUpRight, Zap, Handshake
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
+import { matchService } from '@/lib/match';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 
 const categoryData = [
@@ -38,28 +40,65 @@ export default function SchoolResearch() {
   const [activeTab, setActiveTab] = useState<'projects' | 'patents' | 'equipment' | 'needs' | 'analytics'>('projects');
   const [showProjectModal, setShowProjectModal] = useState(false);
 
-  const projects = [
+  const mockProjects = [
     { id: 1, title: '基于深度学习的工业缺陷检测系统', category: '人工智能', leader: '陈教授', team: '智能视觉实验室', budget: '80万', progress: 65, status: 'recruiting', startDate: '2025-03', endDate: '2026-03', partners: 3, outputs: '论文2篇 / 专利1项', tags: ['计算机视觉', '深度学习'] },
     { id: 2, title: '新型固态电池材料研发', category: '新能源', leader: '李教授', team: '能源材料实验室', budget: '200万', progress: 30, status: 'recruiting', startDate: '2025-01', endDate: '2027-12', partners: 2, outputs: '专利2项', tags: ['固态电池', '纳米材料'] },
     { id: 3, title: '5G+AIoT智慧农业平台', category: '物联网', leader: '王教授', team: '物联网实验室', budget: '120万', progress: 85, status: 'in_progress', startDate: '2024-09', endDate: '2025-09', partners: 5, outputs: '软著3项 / 专利1项', tags: ['5G', '物联网'] },
   ];
 
-  const patents = [
+  const mockPatents = [
     { id: 1, name: '一种基于Transformer的图像分割方法', type: '发明专利', inventor: '陈明', status: '已授权', applyDate: '2023-05', value: '高', tags: ['AI', '图像处理'], intents: 8 },
     { id: 2, name: '固态电解质薄膜制备装置', type: '实用新型', inventor: '李华', status: '实审中', applyDate: '2024-08', value: '极高', tags: ['新能源', '材料'], intents: 15 },
     { id: 3, name: '量子密钥分发方法', type: '发明专利', inventor: '张量子', status: '已授权', applyDate: '2022-11', value: '极高', tags: ['量子通信', '加密'], intents: 12 },
   ];
 
-  const equipment = [
+  const mockEquipment = [
     { id: 1, name: '高分辨透射电子显微镜', model: 'TEM-F30', lab: '材料分析中心', status: 'available', price: '2000元/小时', specs: ['分辨率0.1nm', '加速电压300kV'], bookings: 156 },
     { id: 2, name: '深度学习计算集群', model: 'NVIDIA DGX-A100', lab: 'AI计算中心', status: 'available', price: '500元/小时', specs: ['8x A100 GPU', '1TB内存'], bookings: 342 },
     { id: 3, name: '质谱联用仪', model: 'LC-MS/MS', lab: '化学分析中心', status: 'busy', price: '800元/小时', specs: ['分辨率>100k', '质量精度<1ppm'], bookings: 89 },
   ];
 
-  const enterpriseNeeds = [
+  const mockEnterpriseNeeds = [
     { id: 1, title: '智能制造视觉检测算法优化', company: '智云科技有限公司', industry: '智能制造', budget: '50-80万', deadline: '2025-09-30', status: 'recruiting', tags: ['计算机视觉', '边缘计算'], views: 245 },
     { id: 2, title: '固态电池中试线技术攻关', company: '宁德时代', industry: '新能源', budget: '200-500万', deadline: '2025-12-31', status: 'recruiting', tags: ['固态电池', '中试工艺'], views: 189 },
   ];
+
+  const [projects, setProjects] = useState(mockProjects);
+  const [patents, setPatents] = useState(mockPatents);
+  const [equipment, setEquipment] = useState(mockEquipment);
+  const [enterpriseNeeds, setEnterpriseNeeds] = useState(mockEnterpriseNeeds);
+
+  useEffect(() => {
+    resourceService.list('research').then((rows: any[]) => {
+      if (rows.length) setProjects(rows.map((p: any) => ({
+        id: p.id, title: p.title, category: p.category, leader: p.leader, team: p.team,
+        budget: p.budget, progress: p.progress, status: p.status,
+        startDate: p.start_date, endDate: p.end_date, partners: p.partners,
+        outputs: p.outputs, tags: p.tags || [],
+      })));
+    }).catch(() => {});
+    resourceService.list('patents').then((rows: any[]) => {
+      if (rows.length) setPatents(rows.map((p: any) => ({
+        id: p.id, name: p.name,
+        type: ({ invention: '发明专利', utility: '实用新型', design: '外观设计' } as Record<string, string>)[p.type] || p.type,
+        inventor: p.inventor,
+        status: ({ authorized: '已授权', pending: '实审中', public: '已公开' } as Record<string, string>)[p.status] || p.status,
+        applyDate: p.apply_date, value: p.value, tags: p.tags || [], intents: p.intents,
+      })));
+    }).catch(() => {});
+    resourceService.list('equipment').then((rows: any[]) => {
+      if (rows.length) setEquipment(rows.map((e: any) => ({
+        id: e.id, name: e.name, model: e.model, lab: e.lab, status: e.status,
+        price: e.price, specs: e.specs || [], bookings: e.bookings,
+      })));
+    }).catch(() => {});
+    matchService.listDemands('enterprise').then((rows: any[]) => {
+      if (rows.length) setEnterpriseNeeds(rows.map((d: any) => ({
+        id: d.id, title: d.title, company: d.org, industry: d.orgType || '',
+        budget: d.budget, deadline: d.deadline, status: d.status, tags: d.tags || [], views: d.views,
+      })));
+    }).catch(() => {});
+  }, []);
 
   return (
     <div className="space-y-5">

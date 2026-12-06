@@ -1,7 +1,9 @@
+import { useState, useEffect } from 'react';
 import { Building2, Users, Handshake, Database, TrendingUp, TrendingDown, ArrowUpRight, Clock, AlertTriangle } from 'lucide-react';
+import { adminService } from '@/lib/services';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
-const stats = [
+const mockStats = [
   { label: '入驻企业', value: '1,286', change: '+12.5%', up: true, icon: Building2, color: '#1a365d' },
   { label: '活跃校友', value: '8,642', change: '+8.3%', up: true, icon: Users, color: '#2c5282' },
   { label: '撮合成功', value: '356', change: '+23.1%', up: true, icon: Handshake, color: '#16a34a' },
@@ -26,7 +28,7 @@ const matchRateData = [
   { name: '其他', value: 8, color: '#94a3b8' },
 ];
 
-const pendingTasks = [
+const mockPendingTasks = [
   { id: 1, title: '待审核企业入驻申请', count: 12, type: '审核', time: '2小时前', urgency: '高' },
   { id: 2, title: '数据确权待复核', count: 5, type: '复核', time: '4小时前', urgency: '高' },
   { id: 3, title: '撮合异常待处理', count: 3, type: '异常', time: '6小时前', urgency: '中' },
@@ -41,6 +43,26 @@ const recentMatches = [
 ];
 
 export default function AdminDashboard() {
+  const [stats, setStats] = useState(mockStats);
+  const [pendingTasks, setPendingTasks] = useState(mockPendingTasks);
+
+  useEffect(() => {
+    adminService.stats().then(s => {
+      setStats([
+        { label: '入驻企业', value: String(s.enterprises.total), change: '', up: true, icon: Building2, color: '#1a365d' },
+        { label: '活跃校友', value: String(s.users.total), change: '', up: true, icon: Users, color: '#2c5282' },
+        { label: '撮合成功', value: String(s.intents.cooperated), change: '', up: true, icon: Handshake, color: '#16a34a' },
+        { label: '数据资产', value: String(s.assets.total), change: '', up: true, icon: Database, color: '#c9a84c' },
+      ]);
+    }).catch(() => {});
+    adminService.reviewQueue().then(q => {
+      const tasks: typeof mockPendingTasks = [];
+      if (q.enterprises.length) tasks.push({ id: 1, title: '待审核企业入驻申请', count: q.enterprises.length, type: '审核', time: '实时', urgency: '高' });
+      if (q.demands.length) tasks.push({ id: 2, title: '待审核供需信息', count: q.demands.length, type: '审核', time: '实时', urgency: '高' });
+      setPendingTasks(tasks.length ? tasks : [{ id: 0, title: '暂无待办审核任务', count: 0, type: '完成', time: '实时', urgency: '低' }]);
+    }).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">

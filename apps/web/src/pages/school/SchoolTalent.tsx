@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users, Search, Plus, Eye, Edit2, Trash2, Briefcase, GraduationCap, MapPin,
@@ -7,6 +7,7 @@ import {
   Star, Bookmark, Filter
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from 'recharts';
 
 const trendData = [
@@ -51,7 +52,7 @@ export default function SchoolTalent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
 
-  const jobList = [
+  const mockJobList = [
     { id: 1, title: '前端开发工程师（实习生）', type: 'internship', department: '计算机学院', company: '智云科技有限公司', location: '杭州', salary: '200-250/天', applicants: 45, status: 'active', publishDate: '2025-07-01', deadline: '2025-08-15', views: 1280, source: '校友企业' },
     { id: 2, title: 'AI算法研究员', type: 'fulltime', department: '人工智能学院', company: '达摩院', location: '北京', salary: '25-40K', applicants: 32, status: 'active', publishDate: '2025-06-28', deadline: '2025-08-30', views: 956, source: '平台推荐' },
     { id: 3, title: '新媒体运营实习生', type: 'internship', department: '传媒学院', company: '蓝海传媒集团', location: '上海', salary: '150-200/天', applicants: 28, status: 'active', publishDate: '2025-07-05', deadline: '2025-07-31', views: 742, source: '校友企业' },
@@ -59,18 +60,46 @@ export default function SchoolTalent() {
     { id: 5, title: '嵌入式软件开发', type: 'fulltime', department: '电子信息学院', company: '智联物联科技', location: '成都', salary: '20-35K', applicants: 24, status: 'active', publishDate: '2025-07-02', deadline: '2025-09-01', views: 689, source: '校友企业' },
   ];
 
-  const resumeList = [
+  const mockResumeList = [
     { id: 1, name: '李明', major: '计算机科学与技术', grade: '2026届硕士', gpa: '3.8/4.0', skills: ['React', 'TypeScript', 'Node.js'], expectPosition: '前端开发', expectCity: '杭州', status: 'interview', matchScore: 92, source: '校企联合培养' },
     { id: 2, name: '王芳', major: '人工智能', grade: '2026届博士', gpa: '3.9/4.0', skills: ['PyTorch', 'NLP', '计算机视觉'], expectPosition: 'AI算法工程师', expectCity: '北京', status: 'reviewed', matchScore: 88, source: '平台投递' },
     { id: 3, name: '张伟', major: '机械工程', grade: '2025届本科', gpa: '3.6/4.0', skills: ['SolidWorks', 'AutoCAD', 'ANSYS'], expectPosition: '机械设计', expectCity: '深圳', status: 'pending', matchScore: 85, source: '实习转正' },
     { id: 4, name: '陈静', major: '软件工程', grade: '2026届硕士', gpa: '3.7/4.0', skills: ['Java', 'Spring Boot', 'MySQL'], expectPosition: '后端开发', expectCity: '上海', status: 'hired', matchScore: 90, source: '校友推荐' },
   ];
 
-  const trainingPrograms = [
+  const mockTrainingPrograms = [
     { id: 1, name: '阿里云前端工程师定向培养', company: '阿里云', department: '计算机学院', students: 24, status: '进行中', startDate: '2025-03-01', endDate: '2025-08-31', completionRate: 78, placementRate: 65, tags: ['React', '云原生'] },
     { id: 2, name: '华为ICT精英实训营', company: '华为技术', department: '电子信息学院', students: 18, status: '进行中', startDate: '2025-04-01', endDate: '2025-09-30', completionRate: 85, placementRate: 72, tags: ['5G', '网络工程'] },
     { id: 3, name: '宁德时代新能源工程师计划', company: '宁德时代', department: '材料学院', students: 12, status: '已结营', startDate: '2024-09-01', endDate: '2025-03-01', completionRate: 92, placementRate: 83, tags: ['固态电池', '材料科学'] },
   ];
+
+  const [jobList, setJobList] = useState(mockJobList);
+  const [resumeList, setResumeList] = useState(mockResumeList);
+  const [trainingPrograms, setTrainingPrograms] = useState(mockTrainingPrograms);
+
+  useEffect(() => {
+    resourceService.list('jobs').then((rows: any[]) => {
+      if (rows.length) setJobList(rows.map((j: any) => ({
+        id: j.id, title: j.title, type: j.type, department: j.department, company: j.company,
+        location: j.location, salary: j.salary, applicants: j.applicants, status: j.status,
+        publishDate: j.publish_date, deadline: j.deadline, views: j.views, source: j.source,
+      })));
+    }).catch(() => {});
+    resourceService.list('talents').then((rows: any[]) => {
+      if (rows.length) setResumeList(rows.map((t: any) => ({
+        id: t.id, name: t.name, major: t.major, grade: t.grade, gpa: t.gpa,
+        skills: t.skills || [], expectPosition: t.expect_position, expectCity: t.expect_city,
+        status: t.status, matchScore: t.match_score, source: t.source,
+      })));
+    }).catch(() => {});
+    resourceService.list('training-programs').then((rows: any[]) => {
+      if (rows.length) setTrainingPrograms(rows.map((p: any) => ({
+        id: p.id, name: p.name, company: p.company, department: p.department,
+        students: p.students, status: p.status, startDate: p.start_date, endDate: p.end_date,
+        completionRate: p.completion_rate, placementRate: p.placement_rate, tags: p.tags || [],
+      })));
+    }).catch(() => {});
+  }, []);
 
   const filteredJobs = jobList.filter(j => {
     const matchType = filterType === 'all' || j.type === filterType;

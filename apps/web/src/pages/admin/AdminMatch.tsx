@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { api } from '@/lib/api';
+import { matchService } from '@/lib/match';
 import {
   Handshake, Zap, MessageSquare, Search, Filter, ArrowRight,
   CheckCircle, XCircle, TrendingUp, Eye, Clock, AlertTriangle,
@@ -37,7 +39,7 @@ const demandFlowData = [
 ];
 
 // 需求审核列表
-const reviewList = [
+const mockReviewList = [
   { id: 1, title: '计算机视觉算法研发合作', org: '计算机学院AI实验室', orgType: '高校院系', type: 'tech_rnd', submitter: '王教授', submitTime: '2025-07-14 10:30', status: 'reviewing' as DemandStatus, content: '寻求具有计算机视觉研发能力的企业合作，共同开发工业质检场景的视觉检测算法，预计预算50-80万。' },
   { id: 2, title: '金融科技人才培养计划', org: '经济管理学院', orgType: '高校院系', type: 'talent', submitter: '张主任', submitTime: '2025-07-13 16:20', status: 'reviewing' as DemandStatus, content: '面向校友金融科技企业定向培养复合型人才，企业提供实训基地和导师资源。' },
   { id: 3, title: '物联网传感器技术采购', org: '电子信息学院', orgType: '高校院系', type: 'equipment', submitter: '赵教授', submitTime: '2025-07-12 09:15', status: 'rejected' as DemandStatus, content: '采购一批高精度工业级传感器用于实验室建设，要求支持LoRaWAN协议。', rejectReason: '预算超出年度采购计划上限' },
@@ -55,7 +57,7 @@ const matchList = [
 ];
 
 // 洽谈意向列表
-const intentList = [
+const mockIntentList = [
   { id: 1, demandTitle: '计算机视觉算法研发合作', demandOrg: '计算机学院AI实验室', sender: '智云科技有限公司', senderRole: '企业', receiver: '计算机学院AI实验室', status: 'pending' as IntentStatus, createTime: '2025-07-14 10:30', message: '我公司在工业视觉检测领域有多年经验，希望能合作开发质检算法。' },
   { id: 2, demandTitle: '金融科技人才培养计划', demandOrg: '经济管理学院', sender: '蓝海数据服务', senderRole: '企业', receiver: '经济管理学院', status: 'pending' as IntentStatus, createTime: '2025-07-13 16:45', message: '我们有完善的金融科技实训体系，希望能联合培养人才。' },
   { id: 3, demandTitle: '物联网传感器技术采购', demandOrg: '电子信息学院', sender: '智联物联科技', senderRole: '企业', receiver: '电子信息学院', status: 'accepted' as IntentStatus, createTime: '2025-07-12 09:00', message: '可提供高精度工业级传感器，支持LoRaWAN协议。' },
@@ -65,14 +67,14 @@ const intentList = [
 ];
 
 // 合作会话列表
-const sessionList = [
+const mockSessionList = [
   { id: 1, demandTitle: 'AI工业质检联合实验室', partnerA: '计算机学院AI实验室', partnerB: '智云科技有限公司', status: 'in_progress', lastMessage: '好的，那我们下周一开始第一阶段的数据对接工作。', lastTime: '2025-07-14 15:30', messageCount: 28 },
   { id: 2, demandTitle: '云计算资源与算力共享', partnerA: '蓝海数据服务有限公司', partnerB: '经济管理学院', status: 'completed', lastMessage: '合同已签署，请查收附件中的正式合作协议。', lastTime: '2025-07-13 18:20', messageCount: 45 },
   { id: 3, demandTitle: '金融科技人才培养计划', partnerA: '经济管理学院', partnerB: '校友金融科技公司', status: 'in_progress', lastMessage: '我方对合作方案基本认可，能否调整一下培养周期？', lastTime: '2025-07-12 10:15', messageCount: 16 },
 ];
 
 // 合作项目列表
-const projectList = [
+const mockProjectList = [
   { id: 1, title: 'AI工业质检联合实验室', org: '计算机学院AI实验室', company: '智云科技有限公司', type: '技术攻关', startDate: '2025-07-10', progress: 35, status: 'in_progress' },
   { id: 2, title: '云计算资源与算力共享', org: '经济管理学院', company: '蓝海数据服务有限公司', type: '数据共享', startDate: '2025-06-15', progress: 100, status: 'completed' },
   { id: 3, title: '金融科技人才培养计划', org: '经济管理学院', company: '校友金融科技公司', type: '人才招聘', startDate: '2025-07-01', progress: 60, status: 'in_progress' },
@@ -224,6 +226,24 @@ function MatchManager() {
 function DemandReview() {
   const [filter, setFilter] = useState('全部');
 
+  const [reviewList, setReviewList] = useState(mockReviewList);
+
+  const reload = () => {
+    api.get<any[]>('/demands?status=reviewing').then(rows => {
+      setReviewList(rows.map((d: any) => ({
+        id: d.id, title: d.title, org: d.org, orgType: d.orgType, type: d.type,
+        submitter: d.contact, submitTime: d.publishTime, status: d.status as DemandStatus,
+        content: d.intro, rejectReason: d.rejectReason,
+      })));
+    }).catch(() => {});
+  };
+  useEffect(() => { reload(); }, []);
+
+  const reviewDemand = (id: number, approve: boolean) => {
+    api.post(`/demands/${id}/review`, { approve, reason: approve ? '' : '信息不完整，请补充后重新提交' })
+      .then(() => reload()).catch(() => {});
+  };
+
   const filtered = filter === '全部' ? reviewList : reviewList.filter(r => getDemandStatusMeta(r.status).label === filter);
 
   return (
@@ -264,8 +284,8 @@ function DemandReview() {
               <div className="flex items-center gap-2 mt-3">
                 {item.status === 'reviewing' && (
                   <>
-                    <button className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#1a365d] hover:bg-[#2c5282] flex items-center gap-1"><CheckCircle className="w-3 h-3" /> 审核通过</button>
-                    <button className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 flex items-center gap-1"><XCircle className="w-3 h-3" /> 驳回</button>
+                    <button onClick={() => reviewDemand(item.id, true)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-[#1a365d] hover:bg-[#2c5282] flex items-center gap-1"><CheckCircle className="w-3 h-3" /> 审核通过</button>
+                    <button onClick={() => reviewDemand(item.id, false)} className="px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 flex items-center gap-1"><XCircle className="w-3 h-3" /> 驳回</button>
                   </>
                 )}
                 <button className="px-3 py-1.5 rounded-lg text-xs text-gray-500 hover:bg-gray-50 flex items-center gap-1"><Eye className="w-3 h-3" /> 查看详情</button>
@@ -284,6 +304,19 @@ function DemandReview() {
 
 function IntentManager() {
   const [filter, setFilter] = useState('全部');
+
+  const [intentList, setIntentList] = useState(mockIntentList);
+
+  useEffect(() => {
+    matchService.listIntents('incoming').then(rows => {
+      setIntentList(rows.map((i: any) => ({
+        id: i.id, demandTitle: i.title, demandOrg: i.targetOrg,
+        sender: i.targetContact, senderRole: i.targetRole, receiver: i.targetOrg,
+        status: i.intentStatus as IntentStatus, createTime: i.time, message: i.message,
+        rejectReason: undefined,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const filtered = filter === '全部' ? intentList : intentList.filter(i => getIntentStatusMeta(i.status).label === filter);
 
@@ -339,6 +372,17 @@ function IntentManager() {
 // ═══════════════════════════════════════════════════════════
 
 function SessionMonitor() {
+  const [sessionList, setSessionList] = useState(mockSessionList);
+
+  useEffect(() => {
+    api.get<any[]>('/sessions').then(rows => {
+      setSessionList(rows.map((s: any) => ({
+        id: s.id, demandTitle: s.title, partnerA: s.partyA, partnerB: s.partyB,
+        status: s.status, lastMessage: s.lastMessage, lastTime: s.lastTime, messageCount: 0,
+      })));
+    }).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-3 gap-3">
@@ -394,6 +438,17 @@ function SessionMonitor() {
 // ═══════════════════════════════════════════════════════════
 
 function ProjectTracker() {
+  const [projectList, setProjectList] = useState(mockProjectList);
+
+  useEffect(() => {
+    matchService.listProjects().then(rows => {
+      setProjectList(rows.map((p: any) => ({
+        id: p.id, title: p.title, org: '', company: p.partner, type: p.type,
+        startDate: p.startDate, progress: p.progress, status: p.statusCode,
+      })));
+    }).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-4 gap-3">

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { notifyService } from '@/lib/services';
 import {
   MessageSquare, Handshake, CheckCircle, XCircle, ShieldCheck, Clock,
   AlertTriangle, Filter, Search, CheckCheck, Bell, Trash2, Archive
@@ -40,6 +41,12 @@ function TypeBadge({ type }: { type: MsgType }) {
 
 export default function SchoolMessages() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
+
+  useEffect(() => {
+    notifyService.list().then(rows => {
+      if (rows.length) setMessages(rows as unknown as Message[]);
+    }).catch(() => {});
+  }, []);
   const [activeFilter, setActiveFilter] = useState<string>('全部');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMsg, setSelectedMsg] = useState<number | null>(null);
@@ -54,10 +61,12 @@ export default function SchoolMessages() {
 
   const markRead = (id: number) => {
     setMessages(prev => prev.map(m => m.id === id ? { ...m, status: 'read' as MsgStatus } : m));
+    notifyService.markRead(id).catch(() => {});
   };
 
   const markAllRead = () => {
     setMessages(prev => prev.map(m => m.status === 'unread' ? { ...m, status: 'read' as MsgStatus } : m));
+    notifyService.markAllRead().catch(() => {});
   };
 
   return (

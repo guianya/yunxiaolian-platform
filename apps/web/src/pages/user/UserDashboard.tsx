@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { useNavigate } from 'react-router-dom';
+import { statsService } from '@/lib/services';
+import { matchService } from '@/lib/match';
 
 // ═══════════════════════════════════════════════════════════
 // Types
@@ -64,7 +66,7 @@ const trendData = [
   { month: '7月', enterprises: 1286, matches: 356 },
 ];
 
-const myStats: MyStats = {
+const mockMyStats: MyStats = {
   publishedDemands: 5,
   publishedSupplies: 3,
   pendingIntents: 4,
@@ -96,7 +98,7 @@ const todoList: TodoItem[] = [
   { id: 5, title: '蓝海数据服务 发起「云计算合作」洽谈意向', type: 'intent', time: '昨天', priority: 'normal' },
 ];
 
-const hotDemands: HotDemand[] = [
+const mockHotDemands: HotDemand[] = [
   { id: 1, title: '计算机视觉算法研发合作', org: '计算机学院AI实验室', tags: ['计算机视觉', '工业质检'], views: 245, intents: 8, budget: '50-80万', isFaved: true },
   { id: 2, title: '新型纳米材料联合研发', org: '材料科学与工程学院', tags: ['纳米材料', '航空航天'], views: 189, intents: 5, budget: '100-200万', isFaved: false },
   { id: 3, title: '金融科技人才培养计划', org: '经济管理学院', tags: ['金融科技', '人才'], views: 312, intents: 12, budget: '30-50万', isFaved: false },
@@ -462,6 +464,18 @@ export default function UserDashboard() {
   const [hasDismissedModal, setHasDismissedModal] = useState(false);
 
   const [favDemands, setFavDemands] = useState<Set<number>>(new Set([1]));
+  const [myStats, setMyStats] = useState<MyStats>(mockMyStats);
+  const [hotDemands, setHotDemands] = useState<HotDemand[]>(mockHotDemands);
+
+  useEffect(() => {
+    statsService.me().then(s => setMyStats(s)).catch(() => {});
+    matchService.listDemands('school_supply').then(rows => {
+      if (rows.length) setHotDemands(rows.slice(0, 5).map(d => ({
+        id: d.id, title: d.title, org: d.org, tags: d.tags || [], views: d.views,
+        intents: d.对接企业数 || 0, budget: d.budget, isFaved: false,
+      })));
+    }).catch(() => {});
+  }, []);
   const toggleFav = (id: number) => {
     setFavDemands(prev => {
       const next = new Set(prev);

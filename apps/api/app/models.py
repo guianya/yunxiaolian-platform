@@ -51,6 +51,10 @@ class Enterprise(TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(16), default="reviewing", index=True)
     contact_person: Mapped[str] = mapped_column(String(64), default="")
     contact_phone: Mapped[str] = mapped_column(String(32), default="")
+    type_tag: Mapped[str] = mapped_column(String(32), default="初创小微")  # 初创小微/专精特新/拟上市/上市
+    alumni_year: Mapped[str] = mapped_column(String(16), default="")
+    alumni_major: Mapped[str] = mapped_column(String(64), default="")
+    reviewer: Mapped[str] = mapped_column(String(64), default="")
     intro: Mapped[str] = mapped_column(Text, default="")
     reject_reason: Mapped[str] = mapped_column(String(256), default="")
     owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -173,57 +177,201 @@ class Project(TimestampMixin, Base):
 
 
 class Talent(TimestampMixin, Base):
+    """人才库 / 简历。"""
+
     __tablename__ = "talents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(64))
-    title: Mapped[str] = mapped_column(String(64), default="")
-    org: Mapped[str] = mapped_column(String(128), default="")
-    field: Mapped[str] = mapped_column(String(64), default="")
-    tags: Mapped[list] = mapped_column(JSON, default=list)
+    major: Mapped[str] = mapped_column(String(64), default="")
+    grade: Mapped[str] = mapped_column(String(32), default="")
+    gpa: Mapped[str] = mapped_column(String(16), default="")
+    skills: Mapped[list] = mapped_column(JSON, default=list)
+    expect_position: Mapped[str] = mapped_column(String(64), default="")
+    expect_city: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)
+    match_score: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(32), default="")
+    projects: Mapped[int] = mapped_column(Integer, default=0)
+    awards: Mapped[str] = mapped_column(String(128), default="")
     intro: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
 
 
 class Professor(TimestampMixin, Base):
+    """产业教授（企业专家）。"""
+
     __tablename__ = "professors"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(64))
     title: Mapped[str] = mapped_column(String(64), default="")
-    org: Mapped[str] = mapped_column(String(128), default="")
-    research_area: Mapped[str] = mapped_column(String(128), default="")
-    achievements: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+    company: Mapped[str] = mapped_column(String(128), default="")
+    industry: Mapped[str] = mapped_column(String(64), default="")
+    field: Mapped[str] = mapped_column(String(64), default="")
+    experience: Mapped[str] = mapped_column(String(16), default="")
+    education: Mapped[str] = mapped_column(String(16), default="")
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)
+    courses: Mapped[list] = mapped_column(JSON, default=list)
+    students: Mapped[int] = mapped_column(Integer, default=0)
+    achievements: Mapped[list] = mapped_column(JSON, default=list)
+    school: Mapped[str] = mapped_column(String(64), default="")
+    hire_date: Mapped[str] = mapped_column(String(16), default="")
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class ProfessorNeed(TimestampMixin, Base):
+    """产业教授聘任需求。"""
+
+    __tablename__ = "professor_needs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    school: Mapped[str] = mapped_column(String(64), default="")
+    department: Mapped[str] = mapped_column(String(64), default="")
+    course: Mapped[str] = mapped_column(String(128))
+    type: Mapped[str] = mapped_column(String(16), default="part_time")  # part_time/visiting/fulltime
+    requirements: Mapped[str] = mapped_column(Text, default="")
+    deadline: Mapped[str] = mapped_column(String(32), default="")
+    status: Mapped[str] = mapped_column(String(16), default="recruiting", index=True)
+    applicants: Mapped[int] = mapped_column(Integer, default=0)
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class Course(TimestampMixin, Base):
+    """产业教授授课记录。"""
+
+    __tablename__ = "courses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    professor: Mapped[str] = mapped_column(String(64), default="")
+    company: Mapped[str] = mapped_column(String(128), default="")
+    students: Mapped[int] = mapped_column(Integer, default=0)
+    hours: Mapped[int] = mapped_column(Integer, default=0)
+    semester: Mapped[str] = mapped_column(String(16), default="")
+    mode: Mapped[str] = mapped_column(String(32), default="")
+    evaluation: Mapped[str] = mapped_column(String(8), default="")
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
 
 
 class Patent(TimestampMixin, Base):
     __tablename__ = "patents"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    title: Mapped[str] = mapped_column(String(200))
-    patent_no: Mapped[str] = mapped_column(String(64), default="")
-    org: Mapped[str] = mapped_column(String(128), default="")
+    name: Mapped[str] = mapped_column(String(200))
+    type: Mapped[str] = mapped_column(String(16), default="invention")  # invention/utility/design
+    category: Mapped[str] = mapped_column(String(32), default="")
+    school: Mapped[str] = mapped_column(String(64), default="")
+    department: Mapped[str] = mapped_column(String(64), default="")
     inventor: Mapped[str] = mapped_column(String(64), default="")
-    category: Mapped[str] = mapped_column(String(32), default="发明专利")
+    status: Mapped[str] = mapped_column(String(16), default="authorized", index=True)  # authorized/pending/public
+    apply_date: Mapped[str] = mapped_column(String(16), default="")
+    patent_no: Mapped[str] = mapped_column(String(64), default="")
+    abstract: Mapped[str] = mapped_column(Text, default="")
+    value: Mapped[str] = mapped_column(String(8), default="中")  # 极高/高/中/低
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    intents: Mapped[int] = mapped_column(Integer, default=0)
+    is_cooperation: Mapped[bool] = mapped_column(Boolean, default=False)
     price: Mapped[str] = mapped_column(String(64), default="面议")
-    intro: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
 
 
 class ResearchProject(TimestampMixin, Base):
-    """科研课题 / 科研需求。"""
+    """科研课题 / 科研项目。"""
 
     __tablename__ = "research_projects"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
-    org: Mapped[str] = mapped_column(String(128), default="")
+    category: Mapped[str] = mapped_column(String(32), default="")
+    school: Mapped[str] = mapped_column(String(64), default="")
+    team: Mapped[str] = mapped_column(String(64), default="")
     leader: Mapped[str] = mapped_column(String(64), default="")
-    field: Mapped[str] = mapped_column(String(64), default="")
     budget: Mapped[str] = mapped_column(String(64), default="")
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="recruiting", index=True)  # recruiting/in_progress/completed
+    start_date: Mapped[str] = mapped_column(String(16), default="")
+    end_date: Mapped[str] = mapped_column(String(16), default="")
+    partners: Mapped[int] = mapped_column(Integer, default=0)
+    outputs: Mapped[str] = mapped_column(String(128), default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
     intro: Mapped[str] = mapped_column(Text, default="")
-    status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class Job(TimestampMixin, Base):
+    """招聘岗位。"""
+
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(128))
+    type: Mapped[str] = mapped_column(String(16), default="fulltime")  # internship/fulltime
+    department: Mapped[str] = mapped_column(String(64), default="")
+    company: Mapped[str] = mapped_column(String(128), default="")
+    location: Mapped[str] = mapped_column(String(32), default="")
+    salary: Mapped[str] = mapped_column(String(32), default="")
+    applicants: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active/paused/closed
+    publish_date: Mapped[str] = mapped_column(String(16), default="")
+    deadline: Mapped[str] = mapped_column(String(16), default="")
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    source: Mapped[str] = mapped_column(String(32), default="")
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class Equipment(TimestampMixin, Base):
+    """科研设备共享。"""
+
+    __tablename__ = "equipment"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    model: Mapped[str] = mapped_column(String(64), default="")
+    lab: Mapped[str] = mapped_column(String(64), default="")
+    status: Mapped[str] = mapped_column(String(16), default="available", index=True)  # available/busy/maintenance
+    price: Mapped[str] = mapped_column(String(32), default="")
+    specs: Mapped[list] = mapped_column(JSON, default=list)
+    bookings: Mapped[int] = mapped_column(Integer, default=0)
+    school: Mapped[str] = mapped_column(String(64), default="")
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class TrainingProgram(TimestampMixin, Base):
+    """定向培养项目。"""
+
+    __tablename__ = "training_programs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    company: Mapped[str] = mapped_column(String(128), default="")
+    department: Mapped[str] = mapped_column(String(64), default="")
+    students: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="进行中", index=True)
+    start_date: Mapped[str] = mapped_column(String(16), default="")
+    end_date: Mapped[str] = mapped_column(String(16), default="")
+    completion_rate: Mapped[int] = mapped_column(Integer, default=0)
+    placement_rate: Mapped[int] = mapped_column(Integer, default=0)
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    school: Mapped[str] = mapped_column(String(64), default="")
+    review_status: Mapped[str] = mapped_column(String(16), default="approved", index=True)
+
+
+class Notification(TimestampMixin, Base):
+    """站内通知（校方消息中心等）。"""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    type: Mapped[str] = mapped_column(String(32), default="系统通知")
+    title: Mapped[str] = mapped_column(String(200))
+    desc: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(16), default="unread", index=True)  # unread/read/archived
+    sender: Mapped[str] = mapped_column(String(128), default="云校联平台")
+    action: Mapped[str] = mapped_column(String(32), default="")
+    action_link: Mapped[str] = mapped_column(String(64), default="")
 
 
 class DataAsset(TimestampMixin, Base):

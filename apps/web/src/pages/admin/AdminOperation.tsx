@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { CheckCircle, AlertTriangle, BarChart3, Users, FileCheck, TrendingUp, ArrowUpRight, Clock } from 'lucide-react';
+import { adminService } from '@/lib/services';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const monthlyData = [
@@ -18,7 +20,7 @@ const kpiCards = [
   { label: '运营效率指数', value: '92.5', target: '95', progress: 97, icon: BarChart3, color: '#2c5282' },
 ];
 
-const pendingReviews = [
+const mockPendingReviews = [
   { id: 1, company: '星辰生物医药公司', type: '入驻审核', applicant: '周杰', date: '2025-07-11', urgency: '高' },
   { id: 2, company: '校友金融科技公司', type: '入驻审核', applicant: '赵强', date: '2025-07-11', urgency: '中' },
   { id: 3, company: '智云科技有限公司', type: '数据确权', applicant: '张明', date: '2025-07-10', urgency: '高' },
@@ -35,6 +37,18 @@ const distributionData = [
 ];
 
 export default function AdminOperation() {
+  const [pendingReviews, setPendingReviews] = useState(mockPendingReviews);
+
+  useEffect(() => {
+    adminService.reviewQueue().then(q => {
+      const rows = [
+        ...q.enterprises.map((e: any) => ({ id: e.id, company: e.name, type: '入驻审核', applicant: e.contactPerson || '-', date: '待处理', urgency: '高' })),
+        ...q.demands.map((d: any) => ({ id: 10000 + d.id, company: d.org, type: '需求审核', applicant: d.title, date: d.publishTime || '待处理', urgency: '中' })),
+      ];
+      if (rows.length) setPendingReviews(rows);
+    }).catch(() => {});
+  }, []);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">

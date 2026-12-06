@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   UserCog, Search, Plus, Eye, Users, Building2, GraduationCap,
@@ -6,6 +6,7 @@ import {
   Bookmark, CheckCircle, Target, School, TrendingUp, Clock, FileText
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { resourceService } from '@/lib/services';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 const typeMap: Record<string, { label: string; color: string }> = {
@@ -29,13 +30,13 @@ export default function UserProfessor() {
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [selectedNeed, setSelectedNeed] = useState<any>(null);
 
-  const professors = [
+  const mockProfessors = [
     { id: 1, name: '张建国', title: '高级工程师', company: '华为技术有限公司', industry: '通信技术', field: '5G/6G通信', experience: '15年', education: '博士', status: 'appointed', courses: ['移动通信原理'], achievements: ['主导3项国际标准制定'], school: '浙江大学', hireDate: '2023-09' },
     { id: 2, name: '李慧敏', title: '技术总监', company: '阿里巴巴达摩院', industry: '人工智能', field: '大模型/NLP', experience: '12年', education: '博士', status: 'appointed', courses: ['自然语言处理'], achievements: ['ACL论文10篇'], school: '清华大学', hireDate: '2024-03' },
     { id: 3, name: '王志强', title: '首席科学家', company: '宁德时代', industry: '新能源', field: '固态电池', experience: '18年', education: '博士', status: 'appointed', courses: ['电化学储能'], achievements: ['发明专利50+项'], school: '华中科技大学', hireDate: '2023-06' },
   ];
 
-  const needs = [
+  const mockNeeds = [
     { id: 1, school: '浙江大学', department: '计算机学院', course: '大模型技术与应用', type: 'part_time', requirements: '具有大模型研发经验，发表过顶会论文', deadline: '2025-08-30', status: 'recruiting' },
     { id: 2, school: '清华大学', department: '材料学院', course: '新能源材料', type: 'visiting', requirements: '固态电池领域5年以上研发经验', deadline: '2025-09-15', status: 'recruiting' },
   ];
@@ -44,6 +45,27 @@ export default function UserProfessor() {
     { id: 1, course: '大模型技术与应用', school: '浙江大学', type: '兼职', status: '审核中', date: '2025-07-10' },
     { id: 2, course: '智能制造系统', school: '华中科技大学', type: '客座', status: '已通过', date: '2025-06-20' },
   ];
+
+  const [professors, setProfessors] = useState(mockProfessors);
+  const [needs, setNeeds] = useState(mockNeeds);
+
+  useEffect(() => {
+    resourceService.list('professors').then((rows: any[]) => {
+      if (rows.length) setProfessors(rows.map((p: any) => ({
+        id: p.id, name: p.name, title: p.title, company: p.company, industry: p.industry,
+        field: p.field, experience: p.experience, education: p.education,
+        status: p.status === 'active' ? 'appointed' : p.status,
+        courses: p.courses || [], achievements: p.achievements || [],
+        school: p.school, hireDate: p.hire_date,
+      })));
+    }).catch(() => {});
+    resourceService.list('professor-needs').then((rows: any[]) => {
+      if (rows.length) setNeeds(rows.map((n: any) => ({
+        id: n.id, school: n.school, department: n.department, course: n.course,
+        type: n.type, requirements: n.requirements, deadline: n.deadline, status: n.status,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const toggleFav = (id: number) => {
     setFavItems(prev => {

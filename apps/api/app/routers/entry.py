@@ -22,16 +22,23 @@ def _enterprise_out(e: Enterprise) -> dict:
         "status": e.status,
         "contactPerson": e.contact_person,
         "contactPhone": e.contact_phone,
+        "typeTag": e.type_tag,
+        "alumniYear": e.alumni_year,
+        "alumniMajor": e.alumni_major,
+        "reviewer": e.reviewer,
         "intro": e.intro,
         "rejectReason": e.reject_reason,
         "ownerId": e.owner_id,
+        "createdAt": e.created_at.strftime("%Y-%m-%d") if e.created_at else "",
     }
 
 
 @router.get("/enterprises")
 def list_enterprises(status: str | None = None, db: Session = Depends(get_db)):
     stmt = select(Enterprise)
-    if status:
+    if status == "all":
+        pass  # 管理端查看全部
+    elif status:
         stmt = stmt.where(Enterprise.status == status)
     else:
         stmt = stmt.where(Enterprise.status == "approved")

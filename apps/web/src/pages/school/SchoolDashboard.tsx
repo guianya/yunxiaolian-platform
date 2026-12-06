@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { statsService } from '@/lib/services';
+import { matchService } from '@/lib/match';
 import { useNavigate } from 'react-router-dom';
 import {
   Landmark, Handshake, FileText, ArrowRight, Users, Building2, Zap,
@@ -50,7 +52,7 @@ interface HotSupply {
 // Mock Data
 // ═══════════════════════════════════════════════════════════
 
-const myStats: MyStats = {
+const mockMyStats: MyStats = {
   publishedDemands: 12,
   publishedSupplies: 8,
   pendingIntents: 5,
@@ -82,7 +84,7 @@ const todoList: TodoItem[] = [
   { id: 5, title: '智联物联科技发起「边缘计算平台」洽谈意向', type: 'intent', time: '5小时前', priority: 'normal' },
 ];
 
-const hotSupplies: HotSupply[] = [
+const mockHotSupplies: HotSupply[] = [
   { id: 1, title: '工业视觉检测算法技术授权', org: '智云科技有限公司', tags: ['计算机视觉', '算法授权'], views: 189, intents: 12, isFaved: true },
   { id: 2, title: 'GPU算力租赁与大数据平台', org: '蓝海数据服务有限公司', tags: ['GPU算力', '云计算'], views: 156, intents: 8, isFaved: false },
   { id: 3, title: 'AI算法工程师推荐服务', org: '智联物联科技有限公司', tags: ['AI人才', '招聘'], views: 234, intents: 15, isFaved: false },
@@ -136,6 +138,18 @@ export default function SchoolDashboard() {
   const enterpriseStatus = (localStorage.getItem('schoolStatus') as 'none' | 'reviewing' | 'approved') || 'approved';
 
   const [favSupplies, setFavSupplies] = useState<Set<number>>(new Set([1]));
+  const [myStats, setMyStats] = useState<MyStats>(mockMyStats);
+  const [hotSupplies, setHotSupplies] = useState<HotSupply[]>(mockHotSupplies);
+
+  useEffect(() => {
+    statsService.me().then(s => setMyStats(s)).catch(() => {});
+    matchService.listDemands('supply').then(rows => {
+      if (rows.length) setHotSupplies(rows.slice(0, 5).map(d => ({
+        id: d.id, title: d.title, org: d.org, tags: d.tags || [], views: d.views,
+        intents: d.对接企业数 || 0, isFaved: false,
+      })));
+    }).catch(() => {});
+  }, []);
 
   const toggleFav = (id: number) => {
     setFavSupplies(prev => {

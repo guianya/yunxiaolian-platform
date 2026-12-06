@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Database, Shield, ShieldAlert, Eye, Trash2, RotateCcw, Archive,
   Users, Building2, Search, Filter, Download, CheckCircle, XCircle,
@@ -13,6 +13,7 @@ import {
   ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 import { ConfirmModal, useConfirmModal, showToast } from '@/components/ModalUtils';
+import { assetService } from '@/lib/services';
 
 // ═══════════════════════════════════════════════════════════
 // Types
@@ -335,6 +336,17 @@ function OverviewTab() {
 
 function AssetListTab() {
   const [assets, setAssets] = useState<DataAsset[]>(assetMockData);
+
+  useEffect(() => {
+    assetService.list().then(rows => {
+      if (rows.length) setAssets(rows.map((a: any) => ({
+        id: a.id, name: a.name, ownerOrg: a.owner, ownerType: '企业' as const,
+        privacyLevel: (a.level || 'internal') as PrivacyLevel, assetType: 'dataset' as const,
+        fileSize: '-', uploadTime: '', isShared: a.status === 'shared', isSecret: a.level === 'secret',
+        status: 'normal' as const, sharedTo: [], downloadCount: a.recordCount || 0,
+      })));
+    }).catch(() => {});
+  }, []);
   const [search, setSearch] = useState('');
   const [privacyFilter, setPrivacyFilter] = useState<PrivacyLevel | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<AssetType | 'all'>('all');

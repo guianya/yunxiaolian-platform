@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Building2, Upload, CheckCircle, Clock, Plus, FileText, ChevronRight,
   Search, Filter, Trash2, Download, Edit3, Eye, X, HelpCircle, MessageCircle,
@@ -7,6 +7,7 @@ import {
   Star, ArrowRight, XCircle, Loader2, GraduationCap, Save, FileCheck
 } from 'lucide-react';
 import { showToast } from '@/components/ModalUtils';
+import { entryService } from '@/lib/services';
 
 // ═══════════════════════════════════════════
 //  Types
@@ -33,7 +34,7 @@ interface Application {
 // ═══════════════════════════════════════════
 //  Mock Data
 // ═══════════════════════════════════════════
-const allApplications: Application[] = [
+const mockAllApplications: Application[] = [
   {
     id: 1, name: '智云科技有限公司', type: '专精特新', typeTag: '专精特新企业',
     status: '已通过', date: '2025-07-10', updateTime: '2025-07-12 09:30',
@@ -187,6 +188,21 @@ export default function UserEnterprise() {
   const filterOptions = ['全部', '草稿', '审核中', '已通过', '已驳回'];
 
   // Check if user has an application under review
+  const [allApplications, setAllApplications] = useState<Application[]>(mockAllApplications);
+
+  useEffect(() => {
+    const statusMap: Record<string, AppStatus> = { reviewing: '审核中', approved: '已通过', rejected: '已驳回' };
+    entryService.mine().then(e => {
+      if (e) setAllApplications([{
+        id: e.id, name: e.name, type: e.typeTag || '初创小微', typeTag: e.typeTag || '初创小微企业',
+        status: statusMap[e.status] || '审核中', date: e.createdAt, updateTime: e.createdAt,
+        progress: e.status === 'approved' ? 100 : e.status === 'reviewing' ? 75 : 0,
+        reviewer: e.reviewer || undefined, alumniYear: e.alumniYear, alumniMajor: e.alumniMajor,
+        rejectReason: e.rejectReason || undefined, hasEnterpriseSpace: e.status === 'approved',
+      }]);
+    }).catch(() => {});
+  }, []);
+
   const hasReviewingApp = allApplications.some(a => a.status === '审核中');
 
   // Filter & search logic
