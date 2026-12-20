@@ -1,7 +1,7 @@
 """演示种子数据 —— 与前端演示版本的 mock 数据一致，数据库为空时自动写入。"""
 from datetime import datetime, timedelta
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
 
 from .models import (
@@ -422,4 +422,23 @@ def seed_if_empty(db: Session) -> None:
     ])
 
     db.add(AuditLog(actor="系统", action="初始化", target="平台", detail="演示种子数据初始化完成"))
+    db.commit()
+    _reset_sequences(db)
+
+
+def _reset_sequences(db: Session) -> None:
+    """种子数据使用了显式 ID，PostgreSQL 自增序列不会自动跟进，需要重置，否则后续 INSERT 主键冲突。"""
+    if db.bind is None or db.bind.dialect.name != "postgresql":
+        return
+    tables = [
+        "users", "enterprises", "institutions", "demands", "intents", "sessions", "messages",
+        "projects", "talents", "professors", "professor_needs", "courses", "patents",
+        "research_projects", "jobs", "equipment", "training_programs", "notifications",
+        "data_assets", "asset_authorizations", "audit_logs",
+    ]
+    for table in tables:
+        db.execute(text(
+            f"SELECT setval(pg_get_serial_sequence('{table}', 'id'), "
+            f"COALESCE((SELECT MAX(id) FROM {table}), 1))"
+        ))
     db.commit()
