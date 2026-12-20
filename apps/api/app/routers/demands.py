@@ -157,6 +157,24 @@ def submit_demand(
     if demand.status not in ("draft", "rejected"):
         raise HTTPException(409, "当前状态不可提交审核")
     demand.status = "recruiting" if user.role == "enterprise" else "reviewing"
+    demand.reject_reason = ""  # 重新提交时清空驳回原因
+    db.commit()
+    return demand_out(demand)
+
+
+@router.post("/{demand_id}/withdraw")
+def withdraw_demand(
+    demand_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_roles("enterprise", "school")),
+):
+    """撤回审核：审核中 → 草稿（仅发布人）"""
+    demand = db.get(Demand, demand_id)
+    if demand is None or demand.publisher_id != user.id:
+        raise HTTPException(404, "需求不存在")
+    if demand.status != "reviewing":
+        raise HTTPException(409, "仅审核中的需求可撤回")
+    demand.status = "draft"
     db.commit()
     return demand_out(demand)
 

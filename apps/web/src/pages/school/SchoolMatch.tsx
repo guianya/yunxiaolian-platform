@@ -39,6 +39,7 @@ interface Demand {
   对接企业数: number; 我方已洽谈: boolean;
   isSupply?: boolean; matched?: boolean; views: number;
   unread?: boolean;
+  rejectReason?: string;
 }
 
 interface NegotiationItem {
@@ -300,6 +301,69 @@ function RenewModal({ demand, onClose, onRenew }: { demand: Demand | null; onClo
   );
 }
 
+// ── Edit Modal（草稿/已驳回：编辑后重新提交）──
+function EditPublishModal({ demand, onClose, onSave }: {
+  demand: Demand | null;
+  onClose: () => void;
+  onSave: (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }) => void;
+}) {
+  const [title, setTitle] = useState(demand?.title ?? '');
+  const [coopType, setCoopType] = useState<string>(
+    COOPERATION_TYPES.find(t => t.value === demand?.type || t.label === demand?.type)?.value ?? COOPERATION_TYPES[0].value,
+  );
+  const [budget, setBudget] = useState(demand?.budget ?? '');
+  const [deadline, setDeadline] = useState(demand && /^\d{4}-\d{2}-\d{2}$/.test(demand.deadline) ? demand.deadline : '');
+  const [tagsText, setTagsText] = useState(demand?.tags.join(', ') ?? '');
+  const [intro, setIntro] = useState(demand?.intro ?? '');
+  if (!demand) return null;
+  const isDemand = !demand.isSupply;
+
+  const handle = () => {
+    if (!title.trim()) { showToast('请填写标题', 'error'); return; }
+    onSave({
+      title: title.trim(), type: getCoopTypeLabel(coopType), budget: budget.trim() || '面议',
+      intro: intro.trim(), tags: tagsText.split(/[,，]/).map(t => t.trim()).filter(Boolean), deadline,
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-[560px] max-h-[85vh] overflow-auto" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-4 border-b border-gray-100">
+          <h3 className="text-base font-semibold text-[#1a365d]">{isDemand ? '编辑需求' : '编辑供给'}</h3>
+          <button onClick={onClose} className="p-1 rounded hover:bg-gray-100"><X className="w-4 h-4 text-gray-400" /></button>
+        </div>
+        <div className="p-5 space-y-4">
+          {demand.status === 'rejected' && demand.rejectReason && (
+            <div className="flex items-start gap-2 p-3 bg-red-50 rounded-lg">
+              <XCircle className="w-4 h-4 text-red-500 mt-0.5 shrink-0" />
+              <p className="text-xs text-red-700">驳回原因：{demand.rejectReason}。修改保存后请点击「重新提交」。</p>
+            </div>
+          )}
+          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求标题' : '供给标题'} <span className="text-red-500">*</span></label><input value={title} onChange={e => setTitle(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="block text-xs text-gray-500 mb-1.5">合作类型</label>
+              <select value={coopType} onChange={e => setCoopType(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">{COOPERATION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+            </div>
+            <div><label className="block text-xs text-gray-500 mb-1.5">预算</label>
+              <input value={budget} onChange={e => setBudget(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '截止时间' : '有效期至'}</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+            <div><label className="block text-xs text-gray-500 mb-1.5">标签</label><input value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder="用逗号分隔" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+          </div>
+          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求描述' : '供给描述'}</label><textarea rows={4} value={intro} onChange={e => setIntro(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm resize-none" /></div>
+        </div>
+        <div className="flex items-center justify-end gap-3 p-4 border-t border-gray-100">
+          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-gray-500 hover:bg-gray-50">取消</button>
+          <button onClick={handle} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#1a365d] hover:bg-[#2c5282]">保存修改</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Empty State ──
 function EmptyState({ title, desc, icon: Icon, action }: { title: string; desc: string; icon: typeof Search; action?: React.ReactNode }) {
   return (
@@ -318,11 +382,13 @@ function EmptyState({ title, desc, icon: Icon, action }: { title: string; desc: 
 
 function DemandCard({
   demand, onDetail, onTalk, onMatch, onToggleFav, isFav, isOwn,
-  onViewIntents, onRenew, onDelist,
+  onViewIntents, onRenew, onDelist, onEdit, onSubmitReview, onDelete, onWithdrawReview,
 }: {
   demand: Demand; onDetail: (d: Demand) => void; onTalk: (d: Demand) => void; onMatch: (d: Demand) => void;
   onToggleFav: (id: number) => void; isFav: boolean; isOwn?: boolean;
   onViewIntents?: (d: Demand) => void; onRenew?: (d: Demand) => void; onDelist?: (d: Demand) => void;
+  onEdit?: (d: Demand) => void; onSubmitReview?: (d: Demand) => void; onDelete?: (d: Demand) => void;
+  onWithdrawReview?: (d: Demand) => void;
 }) {
   const expired = isExpired(demand.deadline);
   const canMatch = canAiMatch(demand.status);
@@ -374,6 +440,29 @@ function DemandCard({
           {/* Own resource management actions */}
           {isOwn && (
             <>
+              {demand.status === 'rejected' && demand.rejectReason && (
+                <span className="w-full text-xs text-red-500 flex items-center gap-1"><XCircle className="w-3.5 h-3.5 shrink-0" />驳回原因：{demand.rejectReason}</span>
+              )}
+              {(demand.status === 'draft' || demand.status === 'rejected') && onEdit && (
+                <button onClick={() => onEdit(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[#1a365d] bg-[#1a365d]/5 hover:bg-[#1a365d]/10">
+                  <FileText className="w-3.5 h-3.5" />编辑
+                </button>
+              )}
+              {(demand.status === 'draft' || demand.status === 'rejected') && onSubmitReview && (
+                <button onClick={() => onSubmitReview(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-green-600 hover:bg-green-700">
+                  <Send className="w-3.5 h-3.5" />{demand.status === 'rejected' ? '重新提交' : '提交审核'}
+                </button>
+              )}
+              {(demand.status === 'draft' || demand.status === 'rejected') && onDelete && (
+                <button onClick={() => onDelete(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100">
+                  <XCircle className="w-3.5 h-3.5" />删除
+                </button>
+              )}
+              {demand.status === 'reviewing' && onWithdrawReview && (
+                <button onClick={() => onWithdrawReview(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-orange-600 bg-orange-50 hover:bg-orange-100">
+                  <RotateCcw className="w-3.5 h-3.5" />撤回审核
+                </button>
+              )}
               {onViewIntents && demand.对接企业数 > 0 && (
                 <button onClick={() => onViewIntents(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100">
                   <Users className="w-3.5 h-3.5" />洽谈({demand.对接企业数})
@@ -423,6 +512,7 @@ export default function SchoolMatch() {
   const [chatSessionId, setChatSessionId] = useState<number | null>(null);
   const [favorites, setFavorites] = useState<Set<number>>(new Set([201]));
   const [renewDemand, setRenewDemand] = useState<Demand | null>(null);
+  const [editDemand, setEditDemand] = useState<Demand | null>(null);
 
   // Data states (for mutations)
   const [myDemandsState, setMyDemandsState] = useState<Demand[]>(myDemands);
@@ -499,6 +589,99 @@ export default function SchoolMatch() {
     showToast(submit ? '已提交审核（演示数据）' : '草稿已保存（演示数据）', 'success');
     setShowPublish(false);
     setActiveTab(isSupply ? 'my_supplies' : 'my_demands');
+  };
+
+  // 本地同步更新我的发布（离线模式用）
+  const patchMyLocal = (id: number, p: Partial<Demand>) => {
+    setMyDemandsState(prev => prev.map(x => x.id === id ? { ...x, ...p } : x));
+    setMySuppliesState(prev => prev.map(x => x.id === id ? { ...x, ...p } : x));
+  };
+
+  // 编辑保存（草稿/已驳回）
+  const handleEditSave = async (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }) => {
+    const target = editDemand;
+    if (!target) return;
+    if (apiMode) {
+      try {
+        await matchService.updateDemand(target.id, {
+          title: form.title, type: form.type, tags: form.tags,
+          budget: form.budget, deadline: form.deadline || target.deadline, intro: form.intro,
+        });
+        await loadAll();
+        showToast('修改已保存', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '保存失败', 'error');
+        return;
+      }
+    } else {
+      patchMyLocal(target.id, { ...form, deadline: form.deadline || target.deadline });
+      showToast('修改已保存（演示数据）', 'success');
+    }
+    setEditDemand(null);
+  };
+
+  // 提交审核 / 重新提交（草稿、已驳回 → reviewing）
+  const handleSubmitReview = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.submitDemand(d.id);
+        await loadAll();
+        showToast('已提交审核，审核通过后将公开展示', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '提交失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'reviewing' as DemandStatus });
+    showToast('已提交审核（演示数据）', 'success');
+  };
+
+  // 撤回审核（审核中 → 草稿）
+  const handleWithdrawReview = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.withdrawDemand(d.id);
+        await loadAll();
+        showToast('已撤回为草稿，可编辑后重新提交', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '撤回失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'draft' as DemandStatus });
+    showToast('已撤回为草稿（演示数据）', 'success');
+  };
+
+  // 删除（草稿/已驳回）
+  const handleDeleteDemand = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.deleteDemand(d.id);
+        await loadAll();
+        showToast('已删除', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '删除失败', 'error');
+      }
+      return;
+    }
+    setMyDemandsState(prev => prev.filter(x => x.id !== d.id));
+    setMySuppliesState(prev => prev.filter(x => x.id !== d.id));
+    showToast('已删除（演示数据）', 'success');
+  };
+
+  // 下架（招募中 → 关闭）
+  const handleCloseDemand = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.closeDemand(d.id);
+        await loadAll();
+        showToast('已下架', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '操作失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'closed' as DemandStatus });
   };
 
   // 提交洽谈意向
@@ -701,13 +884,11 @@ export default function SchoolMatch() {
                 isOwn={isOwnTab}
                 onViewIntents={isOwnTab ? setDetailDemand : undefined}
                 onRenew={isOwnTab ? setRenewDemand : undefined}
-                onDelist={isOwnTab ? (demand) => {
-                  if (activeTab === 'my_demands') {
-                    setMyDemandsState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                  } else {
-                    setMySuppliesState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                  }
-                } : undefined}
+                onDelist={isOwnTab ? handleCloseDemand : undefined}
+                onEdit={isOwnTab ? setEditDemand : undefined}
+                onSubmitReview={isOwnTab ? handleSubmitReview : undefined}
+                onDelete={isOwnTab ? handleDeleteDemand : undefined}
+                onWithdrawReview={isOwnTab ? handleWithdrawReview : undefined}
               />
             ))}
           </div>
@@ -937,6 +1118,7 @@ export default function SchoolMatch() {
 
       <TalkModal demand={talkDemand} onClose={() => setTalkDemand(null)} onSubmit={handleTalkSubmit} />
       <PublishModal isOpen={showPublish} onClose={() => setShowPublish(false)} mode={publishMode} onSubmit={handlePublish} />
+      <EditPublishModal demand={editDemand} onClose={() => setEditDemand(null)} onSave={handleEditSave} />
       <RenewModal demand={renewDemand} onClose={() => setRenewDemand(null)} onRenew={(date) => {
         if (renewDemand) {
           if (activeTab === 'my_demands') {

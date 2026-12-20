@@ -53,6 +53,7 @@ interface Demand {
   isSupply?: boolean;
   matched?: boolean;
   views: number;
+  rejectReason?: string;
 }
 
 interface Project {
@@ -561,7 +562,7 @@ function DemandCard({
 // ═══════════════════════════════════════════════════════════════════
 
 function MyPublishCard({
-  demand, onEdit, onWithdraw, onDelist, onViewIntents, onViewStats, onRenew,
+  demand, onEdit, onWithdraw, onDelist, onViewIntents, onViewStats, onRenew, onSubmitReview, onDelete, onWithdrawReview,
 }: {
   demand: Demand;
   onEdit: (d: Demand) => void;
@@ -570,6 +571,9 @@ function MyPublishCard({
   onViewIntents: (d: Demand) => void;
   onViewStats: (d: Demand) => void;
   onRenew: (d: Demand) => void;
+  onSubmitReview: (d: Demand) => void;
+  onDelete: (d: Demand) => void;
+  onWithdrawReview: (d: Demand) => void;
 }) {
   const expired = isExpired(demand.deadline);
   const statusMeta = getDemandStatusMeta(demand.status);
@@ -614,6 +618,12 @@ function MyPublishCard({
 
               <p className="text-xs text-gray-400 mt-2 line-clamp-2">{demand.intro}</p>
 
+              {demand.status === 'rejected' && demand.rejectReason && (
+                <p className="text-xs text-red-500 mt-1.5 flex items-center gap-1">
+                  <XCircle className="w-3 h-3 shrink-0" /> 驳回原因：{demand.rejectReason}
+                </p>
+              )}
+
               <div className="flex items-center gap-2 flex-wrap mt-2.5">
                 <span className="badge badge-default text-[10px]">{demand.type}</span>
                 {demand.tags.map(t => <span key={t} className="badge badge-default text-[10px]">{t}</span>)}
@@ -630,10 +640,31 @@ function MyPublishCard({
 
             {/* Management Actions */}
             <div className="flex flex-col gap-1.5 shrink-0">
-              {/* Primary: Edit */}
-              {(demand.status === 'recruiting' || demand.status === 'negotiating') && !expired && (
+              {/* Edit —— 仅草稿/已驳回可编辑（与后端一致） */}
+              {(demand.status === 'draft' || demand.status === 'rejected') && (
                 <button onClick={() => onEdit(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-[#1a365d] bg-[#1a365d]/5 hover:bg-[#1a365d]/10 transition-colors">
                   <FileText className="w-3.5 h-3.5" /> 编辑
+                </button>
+              )}
+
+              {/* 提交发布 / 重新提交（草稿、已驳回） */}
+              {(demand.status === 'draft' || demand.status === 'rejected') && (
+                <button onClick={() => onSubmitReview(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-white bg-green-600 hover:bg-green-700 transition-colors">
+                  <Send className="w-3.5 h-3.5" /> {demand.status === 'rejected' ? '重新提交' : '提交发布'}
+                </button>
+              )}
+
+              {/* 删除（草稿、已驳回） */}
+              {(demand.status === 'draft' || demand.status === 'rejected') && (
+                <button onClick={() => onDelete(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 transition-colors">
+                  <XCircle className="w-3.5 h-3.5" /> 删除
+                </button>
+              )}
+
+              {/* 撤回审核（审核中 → 草稿） */}
+              {demand.status === 'reviewing' && (
+                <button onClick={() => onWithdrawReview(demand)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium text-orange-600 bg-orange-50 hover:bg-orange-100 transition-colors">
+                  <RotateCcw className="w-3.5 h-3.5" /> 撤回审核
                 </button>
               )}
 
@@ -684,8 +715,28 @@ function MyPublishCard({
 //  Management Modals (Edit / Stats / Intents / Renew)
 // ═══════════════════════════════════════════════════════════════════
 
-function EditPublishModal({ demand, type, onClose, onSave }: { demand: Demand; type: 'demand' | 'supply'; onClose: () => void; onSave: () => void }) {
+function EditPublishModal({ demand, type, onClose, onSave }: {
+  demand: Demand;
+  type: 'demand' | 'supply';
+  onClose: () => void;
+  onSave: (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }) => void;
+}) {
   const isSupply = type === 'supply';
+  const [title, setTitle] = useState(demand.title);
+  const [coopType, setCoopType] = useState(demand.type);
+  const [budget, setBudget] = useState(demand.budget);
+  const [intro, setIntro] = useState(demand.intro);
+  const [tagsText, setTagsText] = useState(demand.tags.join(', '));
+  const [deadline, setDeadline] = useState(/^\d{4}-\d{2}-\d{2}$/.test(demand.deadline) ? demand.deadline : '');
+
+  const handleSave = () => {
+    if (!title.trim()) { showToast('请填写标题', 'error'); return; }
+    onSave({
+      title: title.trim(), type: coopType, budget: budget.trim() || '面议',
+      intro: intro.trim(), tags: tagsText.split(/[,，]/).map(t => t.trim()).filter(Boolean),
+      deadline,
+    });
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-xl w-[520px] max-h-[85vh] overflow-auto" onClick={e => e.stopPropagation()}>
@@ -696,36 +747,42 @@ function EditPublishModal({ demand, type, onClose, onSave }: { demand: Demand; t
         <div className="p-6 space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '供给标题' : '需求标题'} <span className="text-red-500">*</span></label>
-            <input type="text" defaultValue={demand.title} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '供给类型' : '需求类型'}</label>
-              <select defaultValue={demand.type} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20">
+              <select value={coopType} onChange={e => setCoopType(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20">
                 {['技术攻关', '联合研发', '人才招聘', '设备采购', '项目外包'].map(o => <option key={o}>{o}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">预算范围</label>
-              <input type="text" defaultValue={demand.budget} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
+              <input type="text" value={budget} onChange={e => setBudget(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '能力/资源简介' : '需求描述'}</label>
-            <textarea defaultValue={demand.intro} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20 h-24 resize-none" />
+            <textarea value={intro} onChange={e => setIntro(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20 h-24 resize-none" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">关键词标签</label>
-            <input type="text" defaultValue={demand.tags.join(', ')} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="用逗号分隔" />
+            <input type="text" value={tagsText} onChange={e => setTagsText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="用逗号分隔" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '有效期' : '截止时间'}</label>
-            <input type={demand.deadline === '长期有效' ? 'text' : 'date'} defaultValue={demand.deadline === '长期有效' ? '' : demand.deadline} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
+            <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
           </div>
+          {demand.status === 'rejected' && (
+            <div className="flex items-start gap-2 p-3 bg-blue-50 rounded-lg">
+              <Info className="w-4 h-4 text-blue-500 mt-0.5 shrink-0" />
+              <p className="text-xs text-blue-700">保存后请点击卡片上的「重新提交」，将重新进入发布流程。</p>
+            </div>
+          )}
         </div>
         <div className="sticky bottom-0 bg-white border-t border-gray-100 px-6 py-4 flex items-center justify-end gap-3 z-10">
           <button onClick={onClose} className="px-4 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-gray-100">取消</button>
-          <button onClick={onSave} className="btn-primary text-sm">保存修改</button>
+          <button onClick={handleSave} className="btn-primary text-sm">保存修改</button>
         </div>
       </div>
     </div>
@@ -1425,6 +1482,99 @@ export default function UserMatch() {
     setMyPublishSubTab(isSupply ? 'my_supplies' : 'my_demands');
   };
 
+  // 本地同步更新我的发布（离线模式用）
+  const patchMyLocal = (id: number, p: Partial<Demand>) => {
+    setMyDemandsState(prev => prev.map(x => x.id === id ? { ...x, ...p } : x));
+    setMySuppliesState(prev => prev.map(x => x.id === id ? { ...x, ...p } : x));
+  };
+
+  // 编辑保存（草稿/已驳回）—— PATCH /demands/{id}
+  const handleEditSave = async (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }) => {
+    const target = editDemand;
+    if (!target) return;
+    if (apiMode) {
+      try {
+        await matchService.updateDemand(target.id, {
+          title: form.title, type: form.type, tags: form.tags,
+          budget: form.budget, deadline: form.deadline || target.deadline, intro: form.intro,
+        });
+        await loadAll();
+        showToast('修改已保存', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '保存失败', 'error');
+        return;
+      }
+    } else {
+      patchMyLocal(target.id, { ...form, deadline: form.deadline || target.deadline });
+      showToast('修改已保存（演示数据）', 'success');
+    }
+    setEditDemand(null);
+  };
+
+  // 提交发布 / 重新提交（草稿、已驳回 → 企业直接上线）
+  const handleSubmitReview = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        const res = await matchService.submitDemand(d.id);
+        await loadAll();
+        showToast(res.status === 'reviewing' ? '已提交审核，审核通过后将公开展示' : '已发布上线', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '提交失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'recruiting' as DemandStatus });
+    showToast('已发布上线（演示数据）', 'success');
+  };
+
+  // 撤回审核（审核中 → 草稿）
+  const handleWithdrawReview = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.withdrawDemand(d.id);
+        await loadAll();
+        showToast('已撤回为草稿，可编辑后重新提交', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '撤回失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'draft' as DemandStatus });
+    showToast('已撤回为草稿（演示数据）', 'success');
+  };
+
+  // 删除（草稿/已驳回）
+  const handleDeleteDemand = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.deleteDemand(d.id);
+        await loadAll();
+        showToast('已删除', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '删除失败', 'error');
+      }
+      return;
+    }
+    setMyDemandsState(prev => prev.filter(x => x.id !== d.id));
+    setMySuppliesState(prev => prev.filter(x => x.id !== d.id));
+    showToast('已删除（演示数据）', 'success');
+  };
+
+  // 撤回 / 下架（招募中 → 关闭）
+  const handleCloseDemand = async (d: Demand) => {
+    if (apiMode) {
+      try {
+        await matchService.closeDemand(d.id);
+        await loadAll();
+        showToast('已下架', 'success');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '操作失败', 'error');
+      }
+      return;
+    }
+    patchMyLocal(d.id, { status: 'closed' as DemandStatus });
+  };
+
   const tabs = [
     { key: 'school' as TabKey, label: '校方需求', count: schoolDemands.length, unread: schoolDemands.filter(d => d.status === 'recruiting').length },
     { key: 'school_supply' as TabKey, label: '校方供给', count: schoolSupplies.length, unread: schoolSupplies.filter(d => d.status === 'recruiting').length },
@@ -1831,23 +1981,14 @@ export default function UserMatch() {
                   key={d.id}
                   demand={d}
                   onEdit={setEditDemand}
-                  onWithdraw={(demand) => {
-                    if (myPublishSubTab === 'my_demands') {
-                      setMyDemandsState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                    } else {
-                      setMySuppliesState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                    }
-                  }}
-                  onDelist={(demand) => {
-                    if (myPublishSubTab === 'my_demands') {
-                      setMyDemandsState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                    } else {
-                      setMySuppliesState(prev => prev.map(x => x.id === demand.id ? { ...x, status: 'closed' as DemandStatus } : x));
-                    }
-                  }}
+                  onWithdraw={handleCloseDemand}
+                  onDelist={handleCloseDemand}
                   onViewIntents={setIntentsDemand}
                   onViewStats={setStatsDemand}
                   onRenew={setRenewDemand}
+                  onSubmitReview={handleSubmitReview}
+                  onDelete={handleDeleteDemand}
+                  onWithdrawReview={handleWithdrawReview}
                 />
               ))}
             </div>
@@ -2195,7 +2336,7 @@ export default function UserMatch() {
           demand={editDemand}
           type={editDemand.isSupply ? 'supply' : 'demand'}
           onClose={() => setEditDemand(null)}
-          onSave={() => setEditDemand(null)}
+          onSave={handleEditSave}
         />
       )}
 

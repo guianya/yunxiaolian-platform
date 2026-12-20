@@ -28,6 +28,7 @@ export interface DemandDTO {
   views: number;
   source: string;
   publisherId: number | null;
+  rejectReason?: string;
 }
 
 export interface IntentDTO {
@@ -92,6 +93,34 @@ export const matchService = {
     submit?: boolean;
   }) {
     return api.post<DemandDTO>('/demands', payload);
+  },
+
+  /** 编辑（仅草稿/已驳回） */
+  updateDemand(id: number, payload: {
+    title?: string; type?: string; tags?: string[]; budget?: string;
+    budget_note?: string; deadline?: string; intro?: string;
+  }) {
+    return api.patch<DemandDTO>(`/demands/${id}`, payload);
+  },
+
+  /** 提交发布：企业直接上线，校方进入审核（草稿/已驳回可用） */
+  submitDemand(id: number) {
+    return api.post<DemandDTO>(`/demands/${id}/submit`);
+  },
+
+  /** 撤回审核：审核中 → 草稿 */
+  withdrawDemand(id: number) {
+    return api.post<DemandDTO>(`/demands/${id}/withdraw`);
+  },
+
+  /** 下架/关闭 */
+  closeDemand(id: number) {
+    return api.post<DemandDTO>(`/demands/${id}/close`);
+  },
+
+  /** 删除（仅草稿/已驳回） */
+  deleteDemand(id: number) {
+    return api.delete(`/demands/${id}`);
   },
 
   listIntents(box: 'incoming' | 'outgoing') {
