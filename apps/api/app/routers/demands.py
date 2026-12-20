@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..deps import get_current_user_optional, require_admin, require_roles
 from ..models import AuditLog, Demand, Intent, User
+from ..routers.notifications import notify
 from ..schemas import DemandIn, DemandPatch, ReviewRequest, demand_out
 
 router = APIRouter(prefix="/demands", tags=["demands"])
@@ -174,6 +175,16 @@ def review_demand(
         raise HTTPException(409, "该需求不在审核中")
     demand.status = "recruiting" if body.approve else "rejected"
     demand.reject_reason = "" if body.approve else body.reason
+    if demand.publisher_id:
+        kind = "供给" if demand.is_supply else "需求"
+        notify(
+            db, demand.publisher_id, "需求审核",
+            f"【{demand.title}】审核{'已通过' if body.approve else '未通过'}",
+            desc=(f"您发布的{kind}「{demand.title}」已通过审核，现已上线招募。" if body.approve
+                  else f"审核未通过，原因：{body.reason or '信息不完整'}，请修改后重新提交。"),
+            action="查看需求" if body.approve else "编辑需求",
+            action_link="/user/match" if demand.source == "enterprise" else "/school/match",
+        )
     db.add(
         AuditLog(
             actor=admin.name,

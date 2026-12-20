@@ -1164,9 +1164,40 @@ function TalkModal({ demand, onClose, onSubmit }: { demand: Demand; onClose: () 
 //  Publish Modal (需求 + 供给)
 // ═══════════════════════════════════════════════════════════════════
 
-function PublishModal({ type, onClose, onSwitch }: { type: 'demand' | 'supply'; onClose: () => void; onSwitch: () => void }) {
-  const [saved, setSaved] = useState(false);
+function PublishModal({ type, onClose, onSwitch, onSubmit }: {
+  type: 'demand' | 'supply';
+  onClose: () => void;
+  onSwitch: () => void;
+  onSubmit: (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }, submit: boolean) => void;
+}) {
   const isSupply = type === 'supply';
+  const [title, setTitle] = useState('');
+  const [coopType, setCoopType] = useState('技术攻关');
+  const [budget, setBudget] = useState('');
+  const [intro, setIntro] = useState('');
+  const [tagsText, setTagsText] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [draftSaved, setDraftSaved] = useState(false);
+
+  const buildForm = () => ({
+    title: title.trim(),
+    type: coopType,
+    budget: budget.trim() || '面议',
+    intro: intro.trim(),
+    tags: tagsText.split(/[,，]/).map(t => t.trim()).filter(Boolean),
+    deadline,
+  });
+
+  const handlePublish = () => {
+    if (!title.trim()) { showToast(`请填写${isSupply ? '供给' : '需求'}标题`, 'error'); return; }
+    onSubmit(buildForm(), true);
+  };
+
+  const handleDraft = () => {
+    if (!title.trim()) { showToast('请填写标题后再保存草稿', 'error'); return; }
+    setDraftSaved(true);
+    onSubmit(buildForm(), false);
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
@@ -1197,40 +1228,40 @@ function PublishModal({ type, onClose, onSwitch }: { type: 'demand' | 'supply'; 
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '供给标题' : '需求标题'} <span className="text-red-500">*</span></label>
-            <input type="text" className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder={isSupply ? '如：AI视觉算法能力对外输出' : '如：计算机视觉算法研发合作'} />
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder={isSupply ? '如：AI视觉算法能力对外输出' : '如：计算机视觉算法研发合作'} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '供给类型' : '需求类型'}</label>
-              <select className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20">
+              <select value={coopType} onChange={e => setCoopType(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20">
                 {['技术攻关', '联合研发', '人才招聘', '设备采购', '项目外包'].map(o => <option key={o}>{o}</option>)}
               </select>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">预算范围</label>
-              <input type="text" className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="如: 50-80万 或 面议" />
+              <input type="text" value={budget} onChange={e => setBudget(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="如: 50-80万 或 面议" />
             </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">{isSupply ? '能力/资源简介' : '需求描述'}</label>
-            <textarea className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20 h-24 resize-none" placeholder={isSupply ? '详细描述您可提供的技术能力、设备资源、服务范围...' : '详细描述您的合作需求、预期目标、技术要求...'} />
+            <textarea value={intro} onChange={e => setIntro(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20 h-24 resize-none" placeholder={isSupply ? '详细描述您可提供的技术能力、设备资源、服务范围...' : '详细描述您的合作需求、预期目标、技术要求...'} />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">关键词标签</label>
-            <input type="text" className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="用逗号分隔，如: AI, 视觉识别, 算法" />
+            <input type="text" value={tagsText} onChange={e => setTagsText(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" placeholder="用逗号分隔，如: AI, 视觉识别, 算法" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">截止时间</label>
-            <input type="date" className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
+            <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1a365d]/20" />
           </div>
         </div>
         <div className="sticky bottom-0 bg-white border-t border-gray-100 px-6 py-4 flex items-center justify-between z-10">
-          <button onClick={() => setSaved(true)} className="text-sm text-[#1a365d] hover:underline flex items-center gap-1.5">
-            <CheckCircle className="w-4 h-4" /> {saved ? '已保存草稿' : '保存草稿'}
+          <button onClick={handleDraft} className="text-sm text-[#1a365d] hover:underline flex items-center gap-1.5">
+            <CheckCircle className="w-4 h-4" /> {draftSaved ? '已保存草稿' : '保存草稿'}
           </button>
           <div className="flex items-center gap-2">
             <button onClick={onClose} className="px-4 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-gray-100">取消</button>
-            <button onClick={onClose} className="btn-primary text-sm">{isSupply ? '发布供给' : '发布需求'}</button>
+            <button onClick={handlePublish} className="btn-primary text-sm">{isSupply ? '发布供给' : '发布需求'}</button>
           </div>
         </div>
       </div>
@@ -1293,40 +1324,36 @@ export default function UserMatch() {
   const [supplyList, setSupplyList] = useState<Demand[]>(mockSupplyList);
   const [projectsState, setProjectsState] = useState<Project[]>(mockCooperationProjects);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const [sch, schSup, ent, sup, mine, incoming, outgoing, projects] = await Promise.all([
-          matchService.listDemands('school'),
-          matchService.listDemands('school_supply'),
-          matchService.listDemands('enterprise'),
-          matchService.listDemands('supply'),
-          matchService.listMine(),
-          matchService.listIntents('incoming'),
-          matchService.listIntents('outgoing'),
-          matchService.listProjects(),
-        ]);
-        if (cancelled) return;
-        setSchoolDemands(sch.map(toDemandView));
-        setSchoolSupplies(schSup.map(toDemandView));
-        setEnterpriseDemands(ent.map(toDemandView));
-        setSupplyList(sup.map(toDemandView));
-        setMyDemandsState(mine.filter(d => !d.isSupply).map(toDemandView));
-        setMySuppliesState(mine.filter(d => d.isSupply).map(toDemandView));
-        setNegoData([...incoming, ...outgoing].map(toIntentView));
-        setProjectsState(projects.map(pr => ({
-          id: pr.id, title: pr.title, partner: pr.partner, type: pr.type,
-          status: pr.status as Project['status'], startDate: pr.startDate, progress: pr.progress,
-        })));
-        setApiMode(true);
-      } catch {
-        // 后端未启动：保持内置演示数据，页面行为与演示版一致
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const loadAll = async () => {
+    try {
+      const [sch, schSup, ent, sup, mine, incoming, outgoing, projects] = await Promise.all([
+        matchService.listDemands('school'),
+        matchService.listDemands('school_supply'),
+        matchService.listDemands('enterprise'),
+        matchService.listDemands('supply'),
+        matchService.listMine(),
+        matchService.listIntents('incoming'),
+        matchService.listIntents('outgoing'),
+        matchService.listProjects(),
+      ]);
+      setSchoolDemands(sch.map(toDemandView));
+      setSchoolSupplies(schSup.map(toDemandView));
+      setEnterpriseDemands(ent.map(toDemandView));
+      setSupplyList(sup.map(toDemandView));
+      setMyDemandsState(mine.filter(d => !d.isSupply).map(toDemandView));
+      setMySuppliesState(mine.filter(d => d.isSupply).map(toDemandView));
+      setNegoData([...incoming, ...outgoing].map(toIntentView));
+      setProjectsState(projects.map(pr => ({
+        id: pr.id, title: pr.title, partner: pr.partner, type: pr.type,
+        status: pr.status as Project['status'], startDate: pr.startDate, progress: pr.progress,
+      })));
+      setApiMode(true);
+    } catch {
+      // 后端未启动：保持内置演示数据，页面行为与演示版一致
+    }
+  };
+
+  useEffect(() => { loadAll(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   // 响应洽谈意向（同意/拒绝）—— 在线走 API，离线仅更新本地状态
   const respondIntent = async (item: NegotiationItem, accept: boolean) => {
@@ -1357,6 +1384,45 @@ export default function UserMatch() {
     } catch (e) {
       showToast(e instanceof Error ? e.message : '提交失败', 'error');
     }
+  };
+
+  // 发布需求/供给 —— 在线走 API 并刷新列表，离线插入本地演示数据
+  const handlePublish = async (
+    form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string },
+    submit: boolean,
+  ) => {
+    const isSupply = publishType === 'supply';
+    if (apiMode) {
+      try {
+        await matchService.createDemand({
+          title: form.title, source: 'enterprise', is_supply: isSupply,
+          type: form.type, tags: form.tags, budget: form.budget,
+          deadline: form.deadline, intro: form.intro, submit,
+        });
+        showToast(submit ? (isSupply ? '供给发布成功，已上线展示' : '需求发布成功，已上线展示') : '草稿已保存', 'success');
+        setShowPublish(false);
+        await loadAll();
+        setActiveTab('my_publish');
+        setMyPublishSubTab(isSupply ? 'my_supplies' : 'my_demands');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '发布失败', 'error');
+      }
+      return;
+    }
+    const local: Demand = {
+      id: Date.now(), title: form.title, org: '本企业', orgType: '校友企业',
+      contact: '我', contactRole: '发布人', type: form.type, tags: form.tags,
+      budget: form.budget, budgetNote: '', deadline: form.deadline || '长期有效',
+      status: (submit ? 'recruiting' : 'draft') as DemandStatus, intro: form.intro,
+      publishTime: new Date().toISOString().slice(0, 10), 对接企业数: 0, 我方已洽谈: false,
+      isSupply, matched: false, views: 0,
+    };
+    if (isSupply) setMySuppliesState(prev => [local, ...prev]);
+    else setMyDemandsState(prev => [local, ...prev]);
+    showToast(submit ? '发布成功（演示数据）' : '草稿已保存（演示数据）', 'success');
+    setShowPublish(false);
+    setActiveTab('my_publish');
+    setMyPublishSubTab(isSupply ? 'my_supplies' : 'my_demands');
   };
 
   const tabs = [
@@ -2082,6 +2148,7 @@ export default function UserMatch() {
           type={publishType}
           onClose={() => setShowPublish(false)}
           onSwitch={() => setPublishType(t => t === 'demand' ? 'supply' : 'demand')}
+          onSubmit={handlePublish}
         />
       )}
 

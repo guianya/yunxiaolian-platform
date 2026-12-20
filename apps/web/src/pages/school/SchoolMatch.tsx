@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Handshake, Plus, Zap, MessageSquare, Search, Building2,
   FileText, Eye, X, Clock, DollarSign, User, Send,
@@ -13,6 +13,8 @@ import {
 } from '../user/match/enums';
 import type { DemandStatus } from '../user/match/enums';
 import ChatSession from '../user/match/ChatSession';
+import { matchService } from '@/lib/match';
+import { showToast } from '@/components/ModalUtils';
 import SchoolTalent from './SchoolTalent';
 import SchoolResearch from './SchoolResearch';
 import SchoolProfessor from './SchoolProfessor';
@@ -73,13 +75,13 @@ const mySupplies: Demand[] = [
   { id: 303, title: '金融科技人才联合培养', org: '经济管理学院', orgType: '高校院系', contact: '张主任', contactRole: '系主任', type: 'talent', tags: ['金融科技', '人才培养'], budget: '30-50万', budgetNote: '', deadline: '2025-12-31', status: 'recruiting', intro: '面向校友金融科技企业定向培养复合型人才，提供完整的实训体系。', publishTime: '2025-07-09', 对接企业数: 3, 我方已洽谈: false, isSupply: true, matched: false, views: 56, unread: false },
 ];
 
-const enterpriseDemands: Demand[] = [
+const mockEnterpriseDemands: Demand[] = [
   { id: 501, title: '智能风控系统技术攻关', org: '校友金融科技公司', orgType: '校友企业', contact: '陈总', contactRole: 'CTO', type: 'tech_rnd', tags: ['FinTech', '风控'], budget: '80-120万', budgetNote: '可分阶段付款', deadline: '2025-10-30', status: 'recruiting', intro: '寻求高校科研团队合作开发基于图神经网络的智能风控引擎。', publishTime: '2025-07-10', 对接企业数: 2, 我方已洽谈: false, matched: false, views: 28, unread: true },
   { id: 502, title: 'AI算法工程师招聘', org: '智云科技有限公司', orgType: '校友企业', contact: '张明', contactRole: '创始人', type: 'talent', tags: ['AI', '算法'], budget: '面议', budgetNote: '年薪30-60万', deadline: '2025-08-20', status: 'negotiating', intro: '招聘3-5名AI算法工程师，负责计算机视觉和自然语言处理项目。', publishTime: '2025-07-09', 对接企业数: 8, 我方已洽谈: true, matched: true, views: 56, unread: false },
   { id: 503, title: '边缘计算平台开发外包', org: '智联物联科技有限公司', orgType: '校友企业', contact: '刘总', contactRole: '技术VP', type: 'joint_research', tags: ['边缘计算', 'IoT'], budget: '60-100万', budgetNote: '按里程碑付款', deadline: '2025-11-30', status: 'recruiting', intro: '外包开发一套边缘计算管理平台，支持设备接入、数据预处理、远程运维。', publishTime: '2025-07-12', 对接企业数: 1, 我方已洽谈: false, matched: false, views: 15, unread: true },
 ];
 
-const supplyList: Demand[] = [
+const mockSupplyList: Demand[] = [
   { id: 201, title: '工业视觉检测算法技术授权', org: '智云科技有限公司', orgType: '校友企业', contact: '张明', contactRole: '创始人', type: 'tech_rnd', tags: ['计算机视觉', '算法授权'], budget: '面议', budgetNote: '', deadline: '长期有效', status: 'recruiting', intro: '本公司具备成熟的工业视觉检测算法，可对外提供技术授权、定制开发、联合攻关等合作方式。', publishTime: '2025-07-01', 对接企业数: 4, 我方已洽谈: false, isSupply: true, matched: false, views: 89, unread: false },
   { id: 202, title: 'GPU算力租赁与大数据平台', org: '蓝海数据服务有限公司', orgType: '校友企业', contact: '李总', contactRole: 'CEO', type: 'data_sharing', tags: ['云计算', 'GPU算力'], budget: '面议', budgetNote: '校友企业享受8折优惠', deadline: '长期有效', status: 'recruiting', intro: '提供GPU算力租赁、云存储、大数据处理平台等基础设施服务。', publishTime: '2025-06-28', 对接企业数: 6, 我方已洽谈: false, isSupply: true, matched: false, views: 42, unread: false },
   { id: 203, title: 'AI算法工程师招聘服务', org: '智联物联科技有限公司', orgType: '校友企业', contact: '王经理', contactRole: '技术总监', type: 'talent', tags: ['AI人才', '招聘服务'], budget: '面议', budgetNote: '', deadline: '2025-08-20', status: 'recruiting', intro: '提供AI算法工程师推荐服务，已积累500+高质量候选人库。', publishTime: '2025-07-09', 对接企业数: 8, 我方已洽谈: false, isSupply: true, matched: false, views: 56, unread: true },
@@ -95,7 +97,7 @@ interface Project {
   progress: number;
 }
 
-const cooperationProjects: Project[] = [
+const mockCooperationProjects: Project[] = [
   { id: 1, title: 'AI工业质检联合实验室', partner: '计算机学院AI实验室', type: '联合研发', status: '签约中', startDate: '2025-07-10', progress: 60 },
   { id: 2, title: '金融科技人才培养', partner: '经济管理学院', type: '人才招聘', status: '已落地', startDate: '2025-07-08', progress: 100 },
   { id: 3, title: '边缘计算平台开发', partner: '智联物联科技', type: '项目外包', status: '已落地', startDate: '2025-06-20', progress: 100 },
@@ -203,9 +205,33 @@ function TalkModal({ demand, onClose, onSubmit }: { demand: Demand | null; onClo
 }
 
 // ── Publish Modal ──
-function PublishModal({ isOpen, onClose, mode }: { isOpen: boolean; onClose: () => void; mode: 'demand' | 'supply' }) {
+function PublishModal({ isOpen, onClose, mode, onSubmit }: {
+  isOpen: boolean; onClose: () => void; mode: 'demand' | 'supply';
+  onSubmit: (form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string }, submit: boolean) => void;
+}) {
+  const [title, setTitle] = useState('');
+  const [coopType, setCoopType] = useState<string>(COOPERATION_TYPES[0].value);
+  const [budgetRange, setBudgetRange] = useState('negotiable');
+  const [deadline, setDeadline] = useState('');
+  const [tagsText, setTagsText] = useState('');
+  const [intro, setIntro] = useState('');
   if (!isOpen) return null;
   const isDemand = mode === 'demand';
+
+  const buildForm = () => ({
+    title: title.trim(),
+    type: getCoopTypeLabel(coopType),
+    budget: getBudgetLabel(budgetRange),
+    intro: intro.trim(),
+    tags: tagsText.split(/[,，]/).map(t => t.trim()).filter(Boolean),
+    deadline,
+  });
+
+  const handle = (submit: boolean) => {
+    if (!title.trim()) { showToast(`请填写${isDemand ? '需求' : '供给'}标题`, 'error'); return; }
+    onSubmit(buildForm(), submit);
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" onClick={onClose}>
       <div className="bg-white rounded-2xl shadow-xl w-[560px] max-h-[85vh] overflow-auto" onClick={e => e.stopPropagation()}>
@@ -214,25 +240,25 @@ function PublishModal({ isOpen, onClose, mode }: { isOpen: boolean; onClose: () 
           <button onClick={onClose} className="p-1 rounded hover:bg-gray-100"><X className="w-4 h-4 text-gray-400" /></button>
         </div>
         <div className="p-5 space-y-4">
-          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求标题' : '供给标题'} <span className="text-red-500">*</span></label><input placeholder={isDemand ? '如：计算机视觉算法研发合作' : '如：工业视觉检测算法技术授权'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求标题' : '供给标题'} <span className="text-red-500">*</span></label><input value={title} onChange={e => setTitle(e.target.value)} placeholder={isDemand ? '如：计算机视觉算法研发合作' : '如：工业视觉检测算法技术授权'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="block text-xs text-gray-500 mb-1.5">合作类型</label>
-              <select className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"><option>请选择</option>{COOPERATION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
+              <select value={coopType} onChange={e => setCoopType(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">{COOPERATION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
             </div>
             <div><label className="block text-xs text-gray-500 mb-1.5">预算区间</label>
-              <select className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm"><option>请选择</option>{BUDGET_RANGES.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
+              <select value={budgetRange} onChange={e => setBudgetRange(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">{BUDGET_RANGES.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '截止时间' : '有效期至'}</label><input type="date" className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
-            <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求标签' : '供给标签'}</label><input placeholder={isDemand ? '如：计算机视觉, 工业质检' : '如：算法授权, GPU算力'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+            <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '截止时间' : '有效期至'}</label><input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
+            <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求标签' : '供给标签'}</label><input value={tagsText} onChange={e => setTagsText(e.target.value)} placeholder={isDemand ? '如：计算机视觉, 工业质检' : '如：算法授权, GPU算力'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm" /></div>
           </div>
-          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求描述' : '供给描述'}</label><textarea rows={4} placeholder={isDemand ? '详细描述您的科研需求...' : '详细描述您可提供的技术、资源或服务...'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm resize-none" /></div>
+          <div><label className="block text-xs text-gray-500 mb-1.5">{isDemand ? '需求描述' : '供给描述'}</label><textarea rows={4} value={intro} onChange={e => setIntro(e.target.value)} placeholder={isDemand ? '详细描述您的科研需求...' : '详细描述您可提供的技术、资源或服务...'} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm resize-none" /></div>
         </div>
         <div className="flex items-center justify-end gap-3 p-4 border-t border-gray-100">
           <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-gray-500 hover:bg-gray-50">取消</button>
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#1a365d] hover:bg-[#2c5282]">保存草稿</button>
-          <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#16a34a] hover:bg-[#15803d]">提交审核</button>
+          <button onClick={() => handle(false)} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#1a365d] hover:bg-[#2c5282]">保存草稿</button>
+          <button onClick={() => handle(true)} className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#16a34a] hover:bg-[#15803d]">提交审核</button>
         </div>
       </div>
     </div>
@@ -405,12 +431,96 @@ export default function SchoolMatch() {
   // Negotiation states
   const [negoSubTab, setNegoSubTab] = useState<NegoSubTab>('pending_me');
   const [negoData, setNegoData] = useState<NegotiationItem[]>(negotiationMockData);
+  const [enterpriseDemandsState, setEnterpriseDemandsState] = useState<Demand[]>(mockEnterpriseDemands);
+  const [supplyListState, setSupplyListState] = useState<Demand[]>(mockSupplyList);
+  const [projectsState, setProjectsState] = useState<Project[]>(mockCooperationProjects);
+  const [apiMode, setApiMode] = useState(false);
+
+  const loadAll = async () => {
+    try {
+      const [ent, sup, mine, incoming, outgoing, projects] = await Promise.all([
+        matchService.listDemands('enterprise'),
+        matchService.listDemands('supply'),
+        matchService.listMine(),
+        matchService.listIntents('incoming'),
+        matchService.listIntents('outgoing'),
+        matchService.listProjects(),
+      ]);
+      const toView = (d: typeof ent[number]): Demand => ({ ...d, isSupply: d.isSupply ?? undefined, status: d.status as DemandStatus });
+      setEnterpriseDemandsState(ent.map(toView));
+      setSupplyListState(sup.map(toView));
+      setMyDemandsState(mine.filter(d => !d.isSupply).map(toView));
+      setMySuppliesState(mine.filter(d => d.isSupply).map(toView));
+      setNegoData([...incoming, ...outgoing].map(i => ({ ...i, intentStatus: i.intentStatus as NegotiationItem['intentStatus'] })));
+      setProjectsState(projects.map(pr => ({
+        id: pr.id, title: pr.title, partner: pr.partner, type: pr.type,
+        status: pr.status as Project['status'], startDate: pr.startDate, progress: pr.progress,
+      })));
+      setApiMode(true);
+    } catch {
+      // 后端未启动：保持内置演示数据
+    }
+  };
+
+  useEffect(() => { loadAll(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  // 发布需求/供给：校方发布进入平台审核（提交审核）或保存草稿
+  const handlePublish = async (
+    form: { title: string; type: string; budget: string; intro: string; tags: string[]; deadline: string },
+    submit: boolean,
+  ) => {
+    const isSupply = publishMode === 'supply';
+    if (apiMode) {
+      try {
+        await matchService.createDemand({
+          title: form.title, source: 'school', is_supply: isSupply,
+          type: form.type, tags: form.tags, budget: form.budget,
+          deadline: form.deadline, intro: form.intro, submit,
+        });
+        showToast(submit ? '已提交审核，审核通过后将公开展示' : '草稿已保存', 'success');
+        setShowPublish(false);
+        await loadAll();
+        setActiveTab(isSupply ? 'my_supplies' : 'my_demands');
+      } catch (e) {
+        showToast(e instanceof Error ? e.message : '发布失败', 'error');
+      }
+      return;
+    }
+    const local: Demand = {
+      id: Date.now(), title: form.title, org: '本院系', orgType: '高校院系',
+      contact: '我', contactRole: '负责人', type: form.type, tags: form.tags,
+      budget: form.budget, budgetNote: '', deadline: form.deadline || '长期有效',
+      status: (submit ? 'reviewing' : 'draft') as DemandStatus, intro: form.intro,
+      publishTime: new Date().toISOString().slice(0, 10), 对接企业数: 0, 我方已洽谈: false,
+      isSupply, matched: false, views: 0, unread: false,
+    };
+    if (isSupply) setMySuppliesState(prev => [local, ...prev]);
+    else setMyDemandsState(prev => [local, ...prev]);
+    showToast(submit ? '已提交审核（演示数据）' : '草稿已保存（演示数据）', 'success');
+    setShowPublish(false);
+    setActiveTab(isSupply ? 'my_supplies' : 'my_demands');
+  };
+
+  // 提交洽谈意向
+  const handleTalkSubmit = async () => {
+    const target = talkDemand;
+    setTalkDemand(null);
+    setShowTalkSuccess(true);
+    setTimeout(() => setShowTalkSuccess(false), 4000);
+    if (!apiMode || !target) return;
+    try {
+      const created = await matchService.createIntent(target.id, '希望与您进一步洽谈合作事宜。');
+      setNegoData(prev => [{ ...created, intentStatus: created.intentStatus as NegotiationItem['intentStatus'] }, ...prev]);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : '提交失败', 'error');
+    }
+  };
 
   const tabs = [
     { key: 'my_demands' as TabKey, label: '我的需求', count: myDemandsState.length },
     { key: 'my_supplies' as TabKey, label: '我的供给', count: mySuppliesState.length },
-    { key: 'enterprise_demands' as TabKey, label: '企业需求', count: enterpriseDemands.length, unread: enterpriseDemands.filter(d => d.unread).length },
-    { key: 'enterprise_supply' as TabKey, label: '企业供给', count: supplyList.length, unread: supplyList.filter(d => d.unread).length },
+    { key: 'enterprise_demands' as TabKey, label: '企业需求', count: enterpriseDemandsState.length, unread: enterpriseDemandsState.filter(d => d.unread).length },
+    { key: 'enterprise_supply' as TabKey, label: '企业供给', count: supplyListState.length, unread: supplyListState.filter(d => d.unread).length },
     { key: 'negotiations' as TabKey, label: '洽谈管理', count: negoData.length, unread: negoData.filter(n => n.unread).length },
     { key: 'projects' as TabKey, label: '合作项目', count: 3 },
   ];
@@ -420,8 +530,8 @@ export default function SchoolMatch() {
     switch (activeTab) {
       case 'my_demands': return myDemandsState;
       case 'my_supplies': return mySuppliesState;
-      case 'enterprise_demands': return enterpriseDemands;
-      case 'enterprise_supply': return supplyList;
+      case 'enterprise_demands': return enterpriseDemandsState;
+      case 'enterprise_supply': return supplyListState;
       default: return [];
     }
   }, [activeTab, myDemandsState, mySuppliesState]);
@@ -610,11 +720,11 @@ export default function SchoolMatch() {
       {/* ── Content: Projects Tab (completed collaborations) ── */}
       {activeTab === 'projects' && (
         <div className="space-y-3">
-          {cooperationProjects.length === 0 ? (
+          {projectsState.length === 0 ? (
             <EmptyState title="暂无合作项目" desc="洽谈达成合作意向后，项目将归档于此" icon={Handshake} />
           ) : (
             <div className="grid grid-cols-2 gap-4">
-              {cooperationProjects.map(p => (
+              {projectsState.map(p => (
                 <div key={p.id} className="card-base p-0 overflow-hidden hover:shadow-md transition-all">
                   <div className="p-4">
                     <div className="flex items-start justify-between mb-3">
@@ -825,8 +935,8 @@ export default function SchoolMatch() {
           Global Modals
       ═══════════════════════════════════════════ */}
 
-      <TalkModal demand={talkDemand} onClose={() => setTalkDemand(null)} onSubmit={() => { setTalkDemand(null); setShowTalkSuccess(true); setTimeout(() => setShowTalkSuccess(false), 4000); }} />
-      <PublishModal isOpen={showPublish} onClose={() => setShowPublish(false)} mode={publishMode} />
+      <TalkModal demand={talkDemand} onClose={() => setTalkDemand(null)} onSubmit={handleTalkSubmit} />
+      <PublishModal isOpen={showPublish} onClose={() => setShowPublish(false)} mode={publishMode} onSubmit={handlePublish} />
       <RenewModal demand={renewDemand} onClose={() => setRenewDemand(null)} onRenew={(date) => {
         if (renewDemand) {
           if (activeTab === 'my_demands') {

@@ -89,6 +89,7 @@ export const matchService = {
     title: string; source: 'school' | 'enterprise'; is_supply: boolean;
     type: string; tags: string[]; budget: string; budget_note?: string;
     deadline: string; intro: string; contact?: string; contact_role?: string;
+    submit?: boolean;
   }) {
     return api.post<DemandDTO>('/demands', payload);
   },
